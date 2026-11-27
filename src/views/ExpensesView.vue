@@ -2,22 +2,29 @@
   <div class="container mx-auto max-w-6xl py-1 md:py-2">
     <p v-if="expenseStore.loadError" role="alert" class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">โหลดรายจ่ายไม่สำเร็จ: {{ expenseStore.loadError }}</p>
     <!-- Header -->
-    <div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
-          <component :is="Receipt" class="h-7 w-7 text-rose-500" />
-          บันทึกรายจ่าย (Expenses)
-        </h1>
-        <p class="text-sm text-gray-500 mt-1">
-          บันทึกและติดตามรายจ่ายแยกตามหมวดหมู่ เพื่อการบริหารต้นทุนที่แม่นยำ
-        </p>
+    <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div
+          class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-rose-500 to-red-600 text-white shadow-md shadow-rose-500/20 shrink-0"
+        >
+          <component :is="Receipt" class="h-5 w-5" />
+        </div>
+        <div>
+          <h1 class="text-xl md:text-2xl font-black text-gray-900 leading-tight">
+            บันทึกรายจ่าย (Expenses)
+          </h1>
+          <p class="text-xs md:text-sm text-gray-500 mt-0.5">
+            บันทึกและติดตามรายจ่ายแยกตามหมวดหมู่ พร้อมระบุหลักฐานหักภาษี
+          </p>
+        </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
         <!-- Overhead Setting Button -->
         <button
+          type="button"
           @click="openOverheadModal"
-          class="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-sm font-semibold text-rose-700 shadow-xs hover:bg-rose-100 transition-colors cursor-pointer"
+          class="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs md:text-sm font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 transition-colors cursor-pointer"
         >
           <component :is="Sparkles" class="mr-1.5 h-4 w-4 text-rose-600" />
           ต้นทุนแฝงซัก-รีด
@@ -30,92 +37,112 @@
         </button>
 
         <button
+          type="button"
           @click="showCategoryModal = true"
-          class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-50 transition-colors cursor-pointer"
+          class="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs md:text-sm font-semibold text-gray-700 shadow-2xs hover:bg-gray-50 transition-colors cursor-pointer"
         >
-          <component :is="FolderPlus" class="mr-2 h-4 w-4 text-purple-600" />
-          จัดการหมวดหมู่รายจ่าย
+          <component :is="FolderPlus" class="mr-1.5 h-4 w-4 text-purple-600" />
+          จัดการหมวดหมู่
         </button>
       </div>
     </div>
 
     <!-- Section 1: Form Add/Edit Expense -->
-    <div class="mb-8 rounded-xl bg-white p-6 shadow-md border border-gray-100">
-      <h2 class="mb-6 text-lg font-semibold text-gray-700 flex items-center justify-between">
-        <span class="flex items-center">
-          <component :is="isEditing ? Edit3 : PlusCircle" class="h-5 w-5 mr-2 text-rose-500" />
-          {{ isEditing ? "แก้ไขรายการรายจ่าย" : "บันทึกรายจ่ายใหม่" }}
-        </span>
+    <div
+      ref="expenseFormRef"
+      class="mb-6 rounded-2xl bg-white p-5 md:p-6 shadow-sm border transition-all"
+      :class="isEditing ? 'border-amber-300 ring-2 ring-amber-100' : 'border-gray-100'"
+    >
+      <div class="mb-4 flex items-center justify-between border-b border-gray-100 pb-3">
+        <h2 class="text-base md:text-lg font-bold text-gray-800 flex items-center gap-2">
+          <component :is="isEditing ? Edit3 : PlusCircle" class="h-5 w-5" :class="isEditing ? 'text-amber-500' : 'text-rose-500'" />
+          <span>{{ isEditing ? "แก้ไขรายการรายจ่าย" : "บันทึกรายจ่ายใหม่" }}</span>
+        </h2>
         <button
           v-if="isEditing"
+          type="button"
           @click="resetForm"
-          class="text-xs text-gray-500 hover:text-gray-700 underline"
+          class="rounded-lg bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700 hover:bg-amber-100 transition-colors cursor-pointer"
         >
           ยกเลิกการแก้ไข
         </button>
-      </h2>
+      </div>
 
-      <form @submit.prevent="handleSaveExpense" class="grid gap-6 grid-cols-1 md:grid-cols-3">
-        <!-- Date -->
-        <div class="space-y-1">
-          <label class="block text-sm font-semibold text-gray-700">วันที่</label>
-          <ThaiDatePicker v-model="formData.date" />
-        </div>
-
-        <!-- Category -->
-        <div class="space-y-1">
-          <label class="block text-sm font-medium text-gray-700">หมวดหมู่รายจ่าย</label>
-          <select
-            v-model="formData.category"
-            required
-            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
-          >
-            <option value="" disabled>-- เลือกหมวดหมู่ --</option>
-            <option
+      <form @submit.prevent="handleSaveExpense" class="grid gap-4 md:gap-5 grid-cols-1 md:grid-cols-3">
+        <!-- Quick Category Pills -->
+        <div class="md:col-span-3 space-y-1.5">
+          <label class="block text-sm font-semibold text-gray-700">
+            หมวดหมู่รายจ่าย <span class="text-rose-500">*</span>
+          </label>
+          <div class="flex flex-wrap gap-1.5">
+            <button
               v-for="cat in expenseStore.categories"
-              :key="cat.id"
-              :value="cat.name"
+              :key="'pill-' + cat.id"
+              type="button"
+              @click="formData.category = cat.name"
+              class="rounded-xl px-3 py-1.5 text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5"
+              :class="
+                formData.category === cat.name
+                  ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                  : 'bg-white text-gray-700 border-gray-200 hover:bg-rose-50 hover:border-rose-200'
+              "
             >
-              {{ cat.name }}
-            </option>
-          </select>
+              <span
+                class="h-2 w-2 rounded-full"
+                :class="formData.category === cat.name ? 'bg-white' : getCategoryColor(cat.name).dot"
+              ></span>
+              <span>{{ cat.name }}</span>
+            </button>
+          </div>
         </div>
 
         <!-- Amount -->
-        <div class="space-y-1">
-          <label class="block text-sm font-medium text-gray-700">จำนวนเงิน (บาท)</label>
+        <div class="space-y-1.5">
+          <label class="block text-sm font-semibold text-gray-700">
+            จำนวนเงิน (บาท) <span class="text-rose-500">*</span>
+          </label>
           <div class="relative">
             <input
+              ref="expenseAmountRef"
               type="number"
+              inputmode="decimal"
               step="0.01"
               min="0.01"
               v-model.number="formData.amount"
               placeholder="0.00"
               required
-              class="w-full rounded-lg border border-gray-300 pl-3 pr-8 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500 font-medium"
+              class="w-full rounded-xl border border-gray-300 pl-3.5 pr-9 py-2.5 text-base font-bold text-gray-900 shadow-2xs focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
             />
-            <span class="absolute right-3 top-2 text-sm text-gray-400">฿</span>
+            <span class="pointer-events-none absolute right-3.5 top-2.5 text-sm font-bold text-gray-400">฿</span>
           </div>
         </div>
 
         <!-- Title / Description -->
-        <div class="space-y-1 md:col-span-2">
-          <label class="block text-sm font-medium text-gray-700">รายละเอียด / ชื่อรายการ</label>
+        <div class="space-y-1.5 md:col-span-2">
+          <label class="block text-sm font-semibold text-gray-700">
+            รายละเอียด / ชื่อรายการ <span class="text-rose-500">*</span>
+          </label>
           <input
             type="text"
             v-model="formData.title"
             placeholder="เช่น ค่าโฆษณา Facebook, ซื้อกล่องพัสดุ 100 ใบ"
             required
-            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
+            class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm font-medium text-gray-900 shadow-2xs focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
           />
         </div>
 
+        <!-- Date -->
+        <div class="space-y-1.5">
+          <label class="block text-sm font-semibold text-gray-700">วันที่</label>
+          <ThaiDatePicker v-model="formData.date" />
+        </div>
+
         <!-- Payment Method -->
-        <div class="space-y-1">
-          <label class="block text-sm font-medium text-gray-700">ช่องทางการชำระ</label>
+        <div class="space-y-1.5">
+          <label class="block text-sm font-semibold text-gray-700">ช่องทางการชำระ</label>
           <select
             v-model="formData.paymentMethod"
-            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
+            class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm font-medium text-gray-900 shadow-2xs focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
           >
             <option value="Transfer">โอนเงิน (Transfer)</option>
             <option value="Cash">เงินสด (Cash)</option>
@@ -125,13 +152,13 @@
         </div>
 
         <!-- Note -->
-        <div class="space-y-1 md:col-span-3">
-          <label class="block text-sm font-medium text-gray-700">หมายเหตุ (ถ้ามี)</label>
+        <div class="space-y-1.5">
+          <label class="block text-sm font-semibold text-gray-700">หมายเหตุ (ถ้ามี)</label>
           <input
             type="text"
             v-model="formData.note"
             placeholder="หมายเหตุเพิ่มเติม..."
-            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
+            class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm shadow-2xs focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
           />
         </div>
 
@@ -209,11 +236,21 @@
     <!-- Section 3: Filters & Breakdown -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
       <!-- Breakdown by Category (Left 1 col) -->
-      <div class="rounded-xl bg-white p-6 border border-gray-100 shadow-sm space-y-4">
-        <h3 class="font-semibold text-gray-800 flex items-center gap-2">
-          <component :is="PieChart" class="h-5 w-5 text-rose-500" />
-          สัดส่วนรายจ่ายตามหมวดหมู่
-        </h3>
+      <div class="rounded-2xl bg-white p-5 md:p-6 border border-gray-100 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-gray-800 flex items-center gap-2">
+            <component :is="PieChart" class="h-5 w-5 text-rose-500" />
+            สัดส่วนรายจ่ายตามหมวดหมู่
+          </h3>
+          <button
+            v-if="selectedCategoryFilter !== 'all'"
+            type="button"
+            @click="setCategoryFilter('all')"
+            class="text-xs font-bold text-rose-600 hover:text-rose-800 hover:underline cursor-pointer"
+          >
+            แสดงทั้งหมด
+          </button>
+        </div>
 
         <div v-if="expenseStore.expensesByCategory.length === 0" class="text-center py-6 text-gray-400 text-sm">
           ไม่มีข้อมูลรายจ่ายในโหมดที่เลือก
@@ -417,87 +454,175 @@
           <p class="text-sm font-medium">ไม่พบรายการรายจ่ายตามเงื่อนไขที่เลือก</p>
         </div>
 
-        <!-- View 1: List View (Expenses Table) -->
-        <div v-else-if="viewMode === 'list'" class="overflow-x-auto">
-          <table class="w-full text-left text-sm text-gray-600">
-            <thead class="bg-gray-50 text-xs font-semibold uppercase text-gray-500 border-b">
-              <tr>
-                <th class="px-4 py-3">วันที่</th>
-                <th class="px-4 py-3">หมวดหมู่</th>
-                <th class="px-4 py-3">รายการ / หมายเหตุ</th>
-                <th class="px-4 py-3 text-right">จำนวนเงิน</th>
-                <th class="px-4 py-3 text-center">จัดการ</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100">
-              <tr
-                v-for="item in filteredExpenses"
-                :key="item.id"
-                class="hover:bg-gray-50/80 transition-colors"
-                :class="{ 'bg-rose-50/30': item.isAuto }"
-              >
-                <td class="px-4 py-3 whitespace-nowrap text-xs text-gray-500">
-                  {{ formatThaiShortDate(item.dateTime) }}
-                </td>
-                <td class="px-4 py-3 whitespace-nowrap">
-                  <span
-                    class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium border"
-                    :class="[
-                      getCategoryColor(item.category).bg,
-                      getCategoryColor(item.category).text,
-                      getCategoryColor(item.category).border
-                    ]"
-                  >
-                    {{ item.category }}
-                  </span>
-                </td>
-                <td class="px-4 py-3">
-                  <div class="font-medium text-gray-900 flex items-center gap-2">
-                    <span>{{ item.title }}</span>
+        <!-- View 1: List View (Mobile Cards + Desktop Table) -->
+        <div v-else-if="viewMode === 'list'">
+          <!-- Mobile Card List (< md) -->
+          <div class="divide-y divide-gray-100 md:hidden -mx-2">
+            <div
+              v-for="item in filteredExpenses"
+              :key="'mob-' + item.id"
+              class="p-3.5 space-y-2 rounded-xl transition-colors"
+              :class="{ 'bg-rose-50/40': item.isAuto }"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span
+                      class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold border"
+                      :class="[
+                        getCategoryColor(item.category).bg,
+                        getCategoryColor(item.category).text,
+                        getCategoryColor(item.category).border
+                      ]"
+                    >
+                      {{ item.category }}
+                    </span>
                     <span
                       v-if="item.isAuto"
-                      class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600 border border-rose-200/60 shrink-0"
+                      class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600 border border-rose-200/60"
                     >
                       ⚡ อัตโนมัติ
                     </span>
-                  </div>
-                  <div v-if="item.note && !item.isAuto" class="text-xs text-gray-400 mt-0.5">{{ item.note }}</div>
-                </td>
-                <td class="px-4 py-3 text-right font-bold text-gray-900 whitespace-nowrap">
-                  ฿{{ formatCurrency(item.amount) }}
-                </td>
-                <td class="px-4 py-3 text-center whitespace-nowrap">
-                  <!-- Virtual Auto Item Action -->
-                  <div v-if="item.isAuto" class="flex items-center justify-center">
-                    <button
-                      @click="openOverheadModal"
-                      class="text-gray-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
-                      title="ตั้งค่าต้นทุนแฝง"
+                    <span
+                      v-if="!item.isAuto && item.taxDeductible && item.taxEvidence"
+                      class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200"
+                      :title="'หลักฐานภาษี: ' + item.taxEvidence"
                     >
-                      <component :is="Settings" class="h-4 w-4" />
-                    </button>
+                      ✓ หักภาษีได้
+                    </span>
                   </div>
-                  <!-- Normal Items Actions -->
-                  <div v-else class="flex items-center justify-center space-x-2">
-                    <button
-                      @click="startEdit(item)"
-                      class="text-blue-600 hover:text-blue-800 p-1 rounded hover:bg-blue-50 cursor-pointer"
-                      title="แก้ไข"
+                  <p class="text-sm font-bold text-gray-900 mt-1">{{ item.title }}</p>
+                  <p v-if="item.note && !item.isAuto" class="text-xs text-gray-400 mt-0.5">{{ item.note }}</p>
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="text-base font-black text-gray-900">฿{{ formatCurrency(item.amount) }}</p>
+                  <p class="text-[11px] text-gray-400 mt-0.5">{{ formatThaiShortDate(item.dateTime) }}</p>
+                </div>
+              </div>
+              <div class="flex items-center justify-end gap-2 pt-1">
+                <button
+                  v-if="item.isAuto"
+                  type="button"
+                  @click="openOverheadModal"
+                  class="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 border border-rose-200 cursor-pointer"
+                >
+                  <component :is="Settings" class="h-3.5 w-3.5" />
+                  ตั้งค่า
+                </button>
+                <template v-else>
+                  <button
+                    type="button"
+                    @click="startEdit(item)"
+                    class="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 border border-blue-200 cursor-pointer"
+                  >
+                    <component :is="Edit3" class="h-3.5 w-3.5" />
+                    แก้ไข
+                  </button>
+                  <button
+                    type="button"
+                    @click="confirmDelete(item)"
+                    class="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 border border-red-200 cursor-pointer"
+                  >
+                    <component :is="Trash2" class="h-3.5 w-3.5" />
+                    ลบ
+                  </button>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <!-- Desktop Table (>= md) -->
+          <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-left text-sm text-gray-600">
+              <thead class="bg-gray-50 text-xs font-semibold uppercase text-gray-500 border-b">
+                <tr>
+                  <th class="px-4 py-3">วันที่</th>
+                  <th class="px-4 py-3">หมวดหมู่</th>
+                  <th class="px-4 py-3">รายการ / หมายเหตุ</th>
+                  <th class="px-4 py-3 text-right">จำนวนเงิน</th>
+                  <th class="px-4 py-3 text-center">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                <tr
+                  v-for="item in filteredExpenses"
+                  :key="item.id"
+                  class="hover:bg-gray-50/80 transition-colors"
+                  :class="{ 'bg-rose-50/30': item.isAuto }"
+                >
+                  <td class="px-4 py-3 whitespace-nowrap text-xs text-gray-500">
+                    {{ formatThaiShortDate(item.dateTime) }}
+                  </td>
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    <span
+                      class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium border"
+                      :class="[
+                        getCategoryColor(item.category).bg,
+                        getCategoryColor(item.category).text,
+                        getCategoryColor(item.category).border
+                      ]"
                     >
-                      <component :is="Edit3" class="h-4 w-4" />
-                    </button>
-                    <button
-                      @click="confirmDelete(item)"
-                      class="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50 cursor-pointer"
-                      title="ลบ"
-                    >
-                      <component :is="Trash2" class="h-4 w-4" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                      {{ item.category }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3">
+                    <div class="font-medium text-gray-900 flex items-center gap-2 flex-wrap">
+                      <span>{{ item.title }}</span>
+                      <span
+                        v-if="item.isAuto"
+                        class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600 border border-rose-200/60 shrink-0"
+                      >
+                        ⚡ อัตโนมัติ
+                      </span>
+                      <span
+                        v-if="!item.isAuto && item.taxDeductible && item.taxEvidence"
+                        class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200 shrink-0"
+                        :title="'หลักฐานภาษี: ' + item.taxEvidence"
+                      >
+                        ✓ หักภาษีได้
+                      </span>
+                    </div>
+                    <div v-if="item.note && !item.isAuto" class="text-xs text-gray-400 mt-0.5">{{ item.note }}</div>
+                  </td>
+                  <td class="px-4 py-3 text-right font-bold text-gray-900 whitespace-nowrap">
+                    ฿{{ formatCurrency(item.amount) }}
+                  </td>
+                  <td class="px-4 py-3 text-center whitespace-nowrap">
+                    <!-- Virtual Auto Item Action -->
+                    <div v-if="item.isAuto" class="flex items-center justify-center">
+                      <button
+                        type="button"
+                        @click="openOverheadModal"
+                        class="text-gray-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+                        title="ตั้งค่าต้นทุนแฝง"
+                      >
+                        <component :is="Settings" class="h-4 w-4" />
+                      </button>
+                    </div>
+                    <!-- Normal Items Actions -->
+                    <div v-else class="flex items-center justify-center space-x-2">
+                      <button
+                        type="button"
+                        @click="startEdit(item)"
+                        class="text-blue-600 hover:text-blue-800 p-1 rounded hover:bg-blue-50 cursor-pointer"
+                        title="แก้ไข"
+                      >
+                        <component :is="Edit3" class="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        @click="confirmDelete(item)"
+                        class="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50 cursor-pointer"
+                        title="ลบ"
+                      >
+                        <component :is="Trash2" class="h-4 w-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <!-- View 2: Daily Breakdown View -->
@@ -601,11 +726,15 @@
     </div>
 
     <!-- Category Management Modal -->
-    <div
-      v-if="showCategoryModal"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
-    >
-      <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl border border-gray-100 space-y-5">
+    <Teleport to="body">
+      <div
+        v-if="showCategoryModal"
+        role="dialog"
+        aria-modal="true"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        @click.self="showCategoryModal = false"
+      >
+        <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-gray-100 space-y-5 animate-fade-in-up">
         <div class="flex items-center justify-between border-b pb-3">
           <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
             <component :is="FolderPlus" class="h-5 w-5 text-purple-600" />
@@ -688,21 +817,27 @@
 
         <div class="pt-2 text-right">
           <button
+            type="button"
             @click="showCategoryModal = false"
-            class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 cursor-pointer"
+            class="rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-200 cursor-pointer"
           >
             ปิด
           </button>
         </div>
       </div>
     </div>
+    </Teleport>
 
     <!-- Overhead Cost Settings Modal -->
-    <div
-      v-if="showOverheadModal"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-    >
-      <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-gray-100 space-y-5 animate-scale-in">
+    <Teleport to="body">
+      <div
+        v-if="showOverheadModal"
+        role="dialog"
+        aria-modal="true"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        @click.self="showOverheadModal = false"
+      >
+        <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-gray-100 space-y-5 animate-fade-in-up">
         <!-- Header -->
         <div class="flex items-center justify-between border-b border-gray-100 pb-3">
           <div class="flex items-center gap-2.5">
@@ -810,11 +945,12 @@
         </div>
       </div>
     </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted, onUnmounted } from "vue";
+import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { format } from "date-fns";
 import { useExpenseStore } from "../stores/expenseStore";
 import { formatThaiDateTime, formatThaiDate, formatThaiShortDate, toDate } from "../utils/dateUtils";
@@ -845,6 +981,16 @@ import {
 import ThaiDatePicker from "../components/ThaiDatePicker.vue";
 
 const expenseStore = useExpenseStore();
+const expenseFormRef = ref(null);
+const expenseAmountRef = ref(null);
+
+const Toast = Swal.mixin({
+  toast: true,
+  position: "top-end",
+  showConfirmButton: false,
+  timer: 1800,
+  timerProgressBar: false,
+});
 
 const todayStr = format(new Date(), "yyyy-MM-dd");
 
@@ -1119,6 +1265,11 @@ const startEdit = (item) => {
   formData.note = item.note || "";
   formData.taxDeductible = item.taxDeductible === true;
   formData.taxEvidence = item.taxEvidence || "";
+
+  nextTick(() => {
+    expenseFormRef.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+    expenseAmountRef.value?.focus();
+  });
 };
 
 const handleSaveExpense = async () => {
@@ -1138,25 +1289,22 @@ const handleSaveExpense = async () => {
 
     if (isEditing.value) {
       await expenseStore.editExpense(formData.id, expenseData);
-      Swal.fire({
+      Toast.fire({
         icon: "success",
-        title: "แก้ไขสำเร็จ",
-        text: "อัปเดตรายการรายจ่ายเรียบร้อยแล้ว",
-        timer: 1500,
-        showConfirmButton: false,
+        title: "แก้ไขรายการรายจ่ายเรียบร้อยแล้ว",
       });
     } else {
       await expenseStore.createExpense(expenseData);
-      Swal.fire({
+      Toast.fire({
         icon: "success",
-        title: "บันทึกสำเร็จ",
-        text: "เพิ่มรายการรายจ่ายเรียบร้อยแล้ว",
-        timer: 1500,
-        showConfirmButton: false,
+        title: `บันทึกรายจ่าย ฿${formatCurrency(expenseData.amount)} สำเร็จ`,
       });
     }
 
     resetForm();
+    nextTick(() => {
+      expenseAmountRef.value?.focus();
+    });
   } catch (error) {
     Swal.fire({
       icon: "error",
@@ -1183,11 +1331,9 @@ const confirmDelete = async (item) => {
   if (result.isConfirmed) {
     try {
       await expenseStore.removeExpense(item.id);
-      Swal.fire({
+      Toast.fire({
         icon: "success",
-        title: "ลบสำเร็จ",
-        timer: 1200,
-        showConfirmButton: false,
+        title: "ลบรายการรายจ่ายเรียบร้อยแล้ว",
       });
     } catch (error) {
       Swal.fire({
@@ -1456,7 +1602,15 @@ const handleDeleteCategory = async (cat) => {
   }
 };
 
+const handleGlobalKeydown = (e) => {
+  if (e.key === "Escape") {
+    if (showCategoryModal.value) showCategoryModal.value = false;
+    else if (showOverheadModal.value) showOverheadModal.value = false;
+  }
+};
+
 onMounted(async () => {
+  window.addEventListener("keydown", handleGlobalKeydown);
   selectedCategoryFilter.value = "all";
   expenseStore.selectedCategory = "all";
 
@@ -1487,6 +1641,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener("keydown", handleGlobalKeydown);
   expenseStore.selectedCategory = "all";
 });
 </script>
