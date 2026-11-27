@@ -454,7 +454,6 @@ const processFiles = async (files) => {
 
             let customerName =
               nameCell && nameCell.text ? nameCell.text.trim() : "";
-            let amountStr = amountCell && amountCell.text ? amountCell.text.trim() : "0";
 
             let phoneNumber =
               phoneCell && phoneCell.text ? phoneCell.text.trim() : "";
@@ -465,14 +464,34 @@ const processFiles = async (files) => {
             let itemDate = fileDate;
             if (dateCell && (dateCell.value || dateCell.text)) {
               try {
-                if (dateCell.value instanceof Date) {
-                  itemDate = dateCell.value;
+                if (dateCell.value instanceof Date && !isNaN(dateCell.value.getTime())) {
+                  // ExcelJS parses date cells as UTC; preserve local calendar date/time without +07:00 day-shift
+                  const d = dateCell.value;
+                  itemDate = new Date(
+                    d.getUTCFullYear(),
+                    d.getUTCMonth(),
+                    d.getUTCDate(),
+                    d.getUTCHours(),
+                    d.getUTCMinutes(),
+                    d.getUTCSeconds()
+                  );
                 } else {
-                  const dateStr = dateCell.text.trim();
-                  if (dateStr.includes("-")) {
-                    const parsed = parse(dateStr, "dd-MM-yy HH:mm", new Date());
+                  const dateStr = (dateCell.text || String(dateCell.value || "")).trim();
+                  const formats = [
+                    "dd-MM-yy HH:mm",
+                    "dd-MM-yyyy HH:mm:ss",
+                    "dd-MM-yyyy HH:mm",
+                    "yyyy-MM-dd HH:mm:ss",
+                    "yyyy-MM-dd HH:mm",
+                    "yyyy-MM-dd",
+                    "dd/MM/yyyy HH:mm",
+                    "dd/MM/yyyy",
+                  ];
+                  for (const fmt of formats) {
+                    const parsed = parse(dateStr, fmt, new Date());
                     if (!isNaN(parsed.getTime())) {
                       itemDate = parsed;
+                      break;
                     }
                   }
                 }
@@ -484,7 +503,20 @@ const processFiles = async (files) => {
             if (!finalOrderNo) return;
             if (finalOrderNo.toLowerCase().includes("order no")) return;
 
-            const amountVal = Number(amountStr.replace(/,/g, ""));
+            let amountVal = NaN;
+            if (amountCell) {
+              const rawVal =
+                amountCell.value && typeof amountCell.value === "object" && "result" in amountCell.value
+                  ? amountCell.value.result
+                  : amountCell.value;
+              if (typeof rawVal === "number" && Number.isFinite(rawVal)) {
+                amountVal = rawVal;
+              } else {
+                const amountStr = (amountCell.text || String(rawVal ?? "")).trim();
+                const cleaned = amountStr.replace(/[^0-9.-]/g, "");
+                amountVal = cleaned ? Number(cleaned) : NaN;
+              }
+            }
 
             newItems.push({
               orderNo: finalOrderNo,
@@ -577,7 +609,7 @@ const confirmImport = async () => {
     title: "กำลังบันทึกข้อมูล...",
     html:
       'ระบบกำลังบันทึกยอดขายและสร้างฐานข้อมูลลูกค้า<br>กรุณารอสักครู่ ห้ามปิดหน้านี้<br><br><span id="batch-progress">Processing: 0 / ' +
-      previewItems.value.length +
+      readyItems.value.length +
       "</span>",
     allowOutsideClick: false,
     didOpen: () => Swal.showLoading(),

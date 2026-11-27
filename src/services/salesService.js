@@ -298,6 +298,23 @@ export async function upsertCustomer(customerData) {
   }
 }
 
+/**
+ * Safely delete a customer profile only if not currently locked by a merge.
+ * @param {string} id - Customer document ID
+ * @returns {Promise<void>}
+ */
+export async function deleteCustomer(id) {
+  const cleanId = sanitizeCustomerId(id);
+  if (!cleanId) throw new Error("ไม่พบรหัสลูกค้า");
+  const customerRef = doc(db, "customers", cleanId);
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(customerRef);
+    if (!snap.exists()) return;
+    assertCustomerAvailable(snap);
+    tx.delete(customerRef);
+  });
+}
+
 /** Preview both historical date-based COD IDs and new stable IDs before import. */
 export async function previewCODSales(items) {
   // Read by order number, including historical date-based document IDs.

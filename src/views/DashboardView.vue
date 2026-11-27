@@ -167,7 +167,7 @@
             </div>
 
             <button
-              @click="fetchData"
+              @click="fetchData(false)"
               class="rounded-lg bg-blue-600 px-3 py-1 text-xs font-bold text-white hover:bg-blue-700 shadow-xs transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden"
             >
               ค้นหา
@@ -613,7 +613,7 @@ const avgOrderValue = computed(() => {
 });
 
 const recentTransactions = computed(() => salesStore.recentSales);
-const loading = computed(() => salesStore.loading);
+const loading = computed(() => salesStore.loading || expenseStore.loading);
 
 const lastUpdatedText = computed(() => {
   if (!salesStore.lastImportedTime) return "";
@@ -727,13 +727,26 @@ const getDateRange = () => {
   }
 };
 
+let fetchGeneration = 0;
+
 const fetchData = async (forceRefresh = false) => {
+  const { start, end } = getDateRange();
+
+  if (selectedTimeRange.value === "custom" && start && end && start > end) {
+    Swal.fire({
+      icon: "warning",
+      title: "ช่วงวันที่ไม่ถูกต้อง",
+      text: "วันที่เริ่มต้นต้องไม่มากกว่าวันที่สิ้นสุด",
+    });
+    return;
+  }
+
+  const request = ++fetchGeneration;
+
   try {
     if (forceRefresh === true) {
       salesStore.invalidateCache();
     }
-
-    const { start, end } = getDateRange();
 
     // Prepare filter for salesStore & expenseStore
     let filter = {};
@@ -787,24 +800,28 @@ const fetchData = async (forceRefresh = false) => {
       expenseStore.setFilter(filter),
     ]);
 
+    if (request !== fetchGeneration) return;
+
     // Get sales with dates from store for charting
     const txs = salesStore.salesWithDates;
 
     // Prepare Chart Data based on time range
     prepareChartData(txs, start, end);
 
-    // Show toast message for pull-to-refresh validation
-    const Toast = Swal.mixin({
-      toast: true,
-      position: "top-end",
-      showConfirmButton: false,
-      timer: 2000,
-      timerProgressBar: false,
-    });
-    Toast.fire({
-      icon: "success",
-      title: "อัปเดตข้อมูลแล้ว (Sales Data Updated)",
-    });
+    // Show toast message only on manual pull-to-refresh
+    if (forceRefresh === true) {
+      const Toast = Swal.mixin({
+        toast: true,
+        position: "top-end",
+        showConfirmButton: false,
+        timer: 2000,
+        timerProgressBar: false,
+      });
+      Toast.fire({
+        icon: "success",
+        title: "อัปเดตข้อมูลแล้ว (Sales Data Updated)",
+      });
+    }
   } catch (error) {
     console.error("Error fetching dashboard data:", error);
   }

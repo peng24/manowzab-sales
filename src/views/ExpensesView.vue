@@ -1267,6 +1267,20 @@ const sortedDailySummary = computed(() => {
     .filter((group) => group.count > 0);
 });
 
+const validateCustomDateRange = () => {
+  const sObj = toDate(customStartDate.value);
+  const eObj = toDate(customEndDate.value);
+  if (sObj && eObj && sObj > eObj) {
+    Swal.fire({
+      icon: "warning",
+      title: "ช่วงวันที่ไม่ถูกต้อง",
+      text: "วันที่เริ่มต้นต้องไม่มากกว่าวันที่สิ้นสุด",
+    });
+    return false;
+  }
+  return true;
+};
+
 const setFilterMode = async (mode) => {
   try {
   if (mode === "selectMonth") {
@@ -1277,6 +1291,7 @@ const setFilterMode = async (mode) => {
       category: selectedCategoryFilter.value,
     });
   } else if (mode === "custom") {
+    if (!validateCustomDateRange()) return;
     await expenseStore.setFilter({
       mode,
       startDate: customStartDate.value,
@@ -1308,6 +1323,7 @@ const onSelectMonthChange = async () => {
 const onCustomDateChange = async () => {
   try {
   if (expenseStore.filters.mode === "custom") {
+    if (!validateCustomDateRange()) return;
     await expenseStore.setFilter({
       mode: "custom",
       startDate: customStartDate.value,
@@ -1379,7 +1395,14 @@ const handleEditCategory = async (cat) => {
 
   if (newName && newName.trim() !== cat.name) {
     try {
-      await expenseStore.editCategory(cat.id, newName.trim(), cat.name);
+      const trimmed = newName.trim();
+      await expenseStore.editCategory(cat.id, trimmed, cat.name);
+      if (selectedCategoryFilter.value === cat.name) {
+        selectedCategoryFilter.value = trimmed;
+      }
+      if (formData.category === cat.name) {
+        formData.category = trimmed;
+      }
       Swal.fire({
         icon: "success",
         title: "แก้ไขหมวดหมู่สำเร็จ",
@@ -1410,6 +1433,13 @@ const handleDeleteCategory = async (cat) => {
   if (result.isConfirmed) {
     try {
       await expenseStore.removeCategory(cat.id, cat.name);
+      if (selectedCategoryFilter.value === cat.name) {
+        selectedCategoryFilter.value = "all";
+        await expenseStore.fetchExpenses().catch(() => {});
+      }
+      if (formData.category === cat.name) {
+        formData.category = expenseStore.categories.length > 0 ? expenseStore.categories[0].name : "";
+      }
       Swal.fire({
         icon: "success",
         title: "ลบหมวดหมู่สำเร็จ",
@@ -1429,6 +1459,26 @@ const handleDeleteCategory = async (cat) => {
 onMounted(async () => {
   selectedCategoryFilter.value = "all";
   expenseStore.selectedCategory = "all";
+
+  // Sync local filter controls with shared expenseStore filters (e.g. after visiting DashboardView)
+  const supportedModes = filterModes.map((m) => m.value);
+  if (!supportedModes.includes(expenseStore.filters.mode)) {
+    expenseStore.filters.mode = "thisMonth";
+  } else {
+    if (expenseStore.filters.month !== null && expenseStore.filters.month !== undefined) {
+      selectedMonth.value = Number(expenseStore.filters.month);
+    }
+    if (expenseStore.filters.year !== null && expenseStore.filters.year !== undefined) {
+      selectedYear.value = Number(expenseStore.filters.year);
+    }
+    if (expenseStore.filters.mode === "custom") {
+      const sObj = toDate(expenseStore.filters.startDate);
+      const eObj = toDate(expenseStore.filters.endDate);
+      if (sObj) customStartDate.value = format(sObj, "yyyy-MM-dd");
+      if (eObj) customEndDate.value = format(eObj, "yyyy-MM-dd");
+    }
+  }
+
   await expenseStore.fetchCategories();
   if (expenseStore.categories.length > 0 && !formData.category) {
     formData.category = expenseStore.categories[0].name;

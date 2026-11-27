@@ -19,3 +19,17 @@ export const sanitizeCustomerId = (name) => {
   return String(name).trim().replace(/\//g, "-");
 };
 
+/**
+ * Escape HTML special characters for safe interpolation in SweetAlert2 html templates.
+ * @param {string} value - Raw text value
+ * @returns {string} HTML-escaped string
+ */
+export const escapeHtml = (value) => {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+};
+

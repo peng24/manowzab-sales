@@ -102,7 +102,7 @@
               v-model.number="formData.amount"
               placeholder="0.00"
               step="0.01"
-              min="0"
+              min="0.01"
               required
               :class="[
                 'block w-full rounded-lg pl-4 pr-12 focus:ring-blue-500',
@@ -317,9 +317,10 @@
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                 <a
-                  v-if="req.slipUrl"
+                  v-if="req.slipUrl && /^https?:\/\//i.test(req.slipUrl)"
                   :href="req.slipUrl"
                   target="_blank"
+                  rel="noopener noreferrer"
                   class="inline-flex items-center text-blue-600 hover:text-blue-900 underline"
                 >
                   <svg
@@ -467,7 +468,7 @@
                   type="number"
                   v-model.number="editData.amount"
                   step="0.01"
-                  min="0"
+                  min="0.01"
                   required
                   class="w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm"
                 />

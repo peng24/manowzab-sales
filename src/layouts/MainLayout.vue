@@ -180,13 +180,13 @@
     <!-- BOTTOM NAVIGATION (MOBILE ONLY < 768px)    -->
     <!-- ========================================== -->
     <nav
-      class="fixed bottom-0 left-0 right-0 z-50 flex h-16 w-full items-center justify-around border-t border-gray-200 bg-white shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] md:hidden pb-safe"
+      class="fixed bottom-0 left-0 right-0 z-50 flex min-h-16 w-full items-center justify-around border-t border-gray-200 bg-white shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] md:hidden pb-safe"
       aria-label="เมนูหลักแถบล่าง"
     >
       <router-link
         to="/"
         class="flex flex-1 flex-col items-center justify-center py-1 text-gray-500 transition-colors"
-        active-class="text-blue-600 font-semibold"
+        exact-active-class="text-blue-600 font-semibold"
       >
         <component :is="LayoutDashboard" class="h-6 w-6 mb-0.5" aria-hidden="true" />
         <span class="text-[10px]">ภาพรวม</span>
@@ -263,7 +263,7 @@
 <style scoped>
 /* Support for iPhone safe area (Home Indicator) */
 .pb-safe {
-  padding-bottom: env(safe-area-inset-bottom, 20px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 </style>
 

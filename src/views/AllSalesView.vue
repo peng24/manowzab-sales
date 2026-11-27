@@ -1116,9 +1116,10 @@
               </button>
               <button
                 type="submit"
-                class="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden"
+                :disabled="isEditSubmitting"
+                class="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 disabled:bg-blue-300 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden"
               >
-                บันทึกการแก้ไข
+                {{ isEditSubmitting ? "กำลังบันทึก..." : "บันทึกการแก้ไข" }}
               </button>
             </div>
           </form>
@@ -1137,7 +1138,7 @@ import Swal from "sweetalert2";
 import { format, parseISO } from "date-fns";
 import { th } from "date-fns/locale";
 import { formatThaiDateTime, formatThaiDate, toDate } from "../utils/dateUtils.js";
-import { formatCurrency } from "../utils/formatUtils.js";
+import { formatCurrency, sanitizeCustomerId, escapeHtml } from "../utils/formatUtils.js";
 import { useSalesStore } from "../stores/salesStore.js";
 import { useExpenseStore } from "../stores/expenseStore.js";
 import ThaiDatePicker from "../components/ThaiDatePicker.vue";
@@ -1177,6 +1178,7 @@ const itemsPerPage = 20;
 
 // Edit Modal
 const showModal = ref(false);
+const isEditSubmitting = ref(false);
 const editingId = ref(null);
 const editForm = ref({
   date: "",
@@ -1437,6 +1439,17 @@ const fetchSales = async () => {
           icon: "warning",
           title: "กรุณาเลือกวันที่",
           text: "กรุณาระบุวันที่เริ่มต้นและสิ้นสุด",
+        });
+        loading.value = false;
+        return;
+      }
+      const sObj = toDate(customStartDate.value);
+      const eObj = toDate(customEndDate.value);
+      if (sObj && eObj && sObj > eObj) {
+        Swal.fire({
+          icon: "warning",
+          title: "ช่วงวันที่ไม่ถูกต้อง",
+          text: "วันที่เริ่มต้นต้องไม่มากกว่าวันที่สิ้นสุด",
         });
         loading.value = false;
         return;
@@ -1732,7 +1745,7 @@ const deleteSale = async (item) => {
   const result = await Swal.fire({
     icon: "warning",
     title: "ยืนยันการลบ",
-    html: `ต้องการลบรายการ <b>${item.orderNo || ""}</b><br>ลูกค้า: <b>${item.customerName || "ไม่ระบุ"}</b> ยอด ฿${formatCurrency(item.amount)}?`,
+    html: `ต้องการลบรายการ <b>${escapeHtml(item.orderNo || "")}</b><br>ลูกค้า: <b>${escapeHtml(item.customerName || "ไม่ระบุ")}</b> ยอด ฿${formatCurrency(item.amount)}?`,
     showCancelButton: true,
     showDenyButton: false,
     confirmButtonColor: "#ef4444",
@@ -1784,13 +1797,16 @@ const closeModal = () => {
 };
 
 const saveEdit = async () => {
+  if (isEditSubmitting.value) return;
+  isEditSubmitting.value = true;
   try {
     const dateObj = parseISO(`${editForm.value.date}T${editForm.value.time}`);
+    const sanitizedName = sanitizeCustomerId(editForm.value.customerName);
 
     const updateData = {
       dateTime: dateObj,
       date: dateObj,
-      customerName: editForm.value.customerName,
+      customerName: sanitizedName,
       amount: Number(editForm.value.amount),
       itemCount: Math.max(1, Math.floor(Number(editForm.value.itemCount) || 1)),
       isItemCountSet: true,
@@ -1814,6 +1830,8 @@ const saveEdit = async () => {
   } catch (error) {
     console.error("Update error:", error);
     Swal.fire("Error", error.message || "บันทึกไม่สำเร็จ", "error");
+  } finally {
+    isEditSubmitting.value = false;
   }
 };
 

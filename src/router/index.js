@@ -66,6 +66,10 @@ const routes = [
     name: "Login",
     component: () => import("../views/LoginView.vue"),
   },
+  {
+    path: "/:pathMatch(.*)*",
+    redirect: "/",
+  },
 ];
 
 const router = createRouter({
@@ -91,7 +95,12 @@ const waitForAuth = () => {
 };
 
 router.beforeEach(async (to, from, next) => {
-  const currentUser = await waitForAuth();
+  let currentUser = null;
+  try {
+    currentUser = await waitForAuth();
+  } catch (error) {
+    console.error("Auth state check failed:", error);
+  }
   const requiresAuth = to.matched.some((record) => record.meta.requiresAuth);
 
   if (requiresAuth && !currentUser) {

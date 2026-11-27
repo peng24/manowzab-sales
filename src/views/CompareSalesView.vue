@@ -124,6 +124,18 @@
       </div>
     </div>
 
+    <!-- Error Banner -->
+    <p
+      v-if="loadError"
+      role="alert"
+      class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+    >
+      โหลดข้อมูลเปรียบเทียบไม่สำเร็จ: {{ loadError }}
+      <button @click="loadComparisonData(true)" class="ml-2 underline font-bold cursor-pointer">
+        ลองอีกครั้ง
+      </button>
+    </p>
+
     <!-- Loading Spinner -->
     <div v-if="loading" class="flex flex-col items-center justify-center py-16">
       <Loader2 class="h-10 w-10 text-blue-600 animate-spin mb-3" />
@@ -393,9 +405,11 @@ import { useExpenseStore } from "../stores/expenseStore.js";
 const expenseStore = useExpenseStore();
 
 const loading = ref(false);
+const loadError = ref("");
 const allSales = ref([]);
 const allExpenses = ref([]);
 const loadedYearsCache = new Map();
+let loadGeneration = 0;
 
 const thaiMonths = [
   "มกราคม",
@@ -490,6 +504,9 @@ const periodSummaryLabel = computed(() => {
 
 // Data Loaders (fetches only the active comparison years instead of full database)
 const loadComparisonData = async (forceRefresh = false) => {
+  const request = ++loadGeneration;
+  loadError.value = "";
+
   if (forceRefresh === true) {
     loadedYearsCache.clear();
   }
@@ -514,10 +531,18 @@ const loadComparisonData = async (forceRefresh = false) => {
       );
     } catch (err) {
       console.error("Error loading comparison data:", err);
+      if (request === loadGeneration) {
+        loadError.value = err.message || "เกิดข้อผิดพลาดในการโหลดข้อมูล";
+      }
+      return;
     } finally {
-      loading.value = false;
+      if (request === loadGeneration) {
+        loading.value = false;
+      }
     }
   }
+
+  if (request !== loadGeneration) return;
 
   const combinedSales = [];
   const combinedExpenses = [];
@@ -700,7 +725,9 @@ const aovGrowth = computed(() => {
 
 const profitDiff = computed(() => stats1.value.netProfit - stats2.value.netProfit);
 const profitGrowth = computed(() => {
-  if (stats2.value.netProfit === 0) return stats1.value.netProfit > 0 ? 100 : 0;
+  if (stats2.value.netProfit === 0) {
+    return stats1.value.netProfit > 0 ? 100 : stats1.value.netProfit < 0 ? -100 : 0;
+  }
   return ((stats1.value.netProfit - stats2.value.netProfit) / Math.abs(stats2.value.netProfit)) * 100;
 });
 

@@ -10,6 +10,8 @@ export const useCustomerStore = defineStore("customer", {
     hasMore: true,
     searchResults: [],
     searchLoading: false,
+    fetchVersion: 0,
+    searchVersion: 0,
   }),
 
   actions: {
@@ -18,7 +20,7 @@ export const useCustomerStore = defineStore("customer", {
      * @param {boolean} reset - Reset pagination and fetch from scratch
      */
     async fetchCustomers(reset = false) {
-      if (this.loading) return;
+      if (this.loading && !reset) return;
       if (reset) {
         this.customers = [];
         this.lastDoc = null;
@@ -27,6 +29,7 @@ export const useCustomerStore = defineStore("customer", {
 
       if (!this.hasMore && !reset) return;
 
+      const version = ++this.fetchVersion;
       this.loading = true;
       try {
         const customersRef = collection(db, "customers");
@@ -37,7 +40,8 @@ export const useCustomerStore = defineStore("customer", {
         }
 
         const snapshot = await getDocs(q);
-        
+        if (version !== this.fetchVersion) return;
+
         const newCustomers = snapshot.docs.map((doc) => ({
           id: doc.id,
           ...doc.data(),
@@ -54,7 +58,9 @@ export const useCustomerStore = defineStore("customer", {
       } catch (error) {
         console.error("Error fetching customers in store:", error);
       } finally {
-        this.loading = false;
+        if (version === this.fetchVersion) {
+          this.loading = false;
+        }
       }
     },
 
@@ -64,8 +70,10 @@ export const useCustomerStore = defineStore("customer", {
      */
     async searchCustomers(searchText) {
       const queryVal = searchText.trim();
+      const version = ++this.searchVersion;
       if (!queryVal) {
         this.searchResults = [];
+        this.searchLoading = false;
         return;
       }
 
@@ -81,6 +89,7 @@ export const useCustomerStore = defineStore("customer", {
           limit(10)
         );
         const snapshot = await getDocs(q);
+        if (version !== this.searchVersion) return;
         this.searchResults = snapshot.docs.map((doc) => ({
           id: doc.id,
           ...doc.data(),
@@ -88,7 +97,9 @@ export const useCustomerStore = defineStore("customer", {
       } catch (error) {
         console.error("Error searching customers:", error);
       } finally {
-        this.searchLoading = false;
+        if (version === this.searchVersion) {
+          this.searchLoading = false;
+        }
       }
     },
 
@@ -96,7 +107,9 @@ export const useCustomerStore = defineStore("customer", {
      * Clear the search results array
      */
     clearSearchResults() {
+      this.searchVersion++;
       this.searchResults = [];
+      this.searchLoading = false;
     },
 
     /**
@@ -110,10 +123,14 @@ export const useCustomerStore = defineStore("customer", {
      * Reset store state to initial
      */
     clearStore() {
+      this.fetchVersion++;
+      this.searchVersion++;
       this.customers = [];
       this.lastDoc = null;
       this.hasMore = true;
       this.searchResults = [];
+      this.loading = false;
+      this.searchLoading = false;
     }
   }
 });

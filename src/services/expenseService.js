@@ -157,16 +157,20 @@ export async function updateExpenseCategory(id, newName, oldName = null) {
       await updateDoc(docRef, { name: trimmed, updatedAt: serverTimestamp() });
     }
 
-    // Update existing expenses using oldName to newName
+    // Update existing expenses using oldName to newName (chunked <= 400 per Firestore batch)
     if (oldName && oldName !== trimmed) {
       const expRef = collection(db, "expenses");
       const expSnapshot = await getDocs(query(expRef, where("category", "==", oldName)));
       if (!expSnapshot.empty) {
-        const batch = writeBatch(db);
-        expSnapshot.docs.forEach((expenseDoc) => {
-          batch.update(expenseDoc.ref, { category: trimmed });
-        });
-        await batch.commit();
+        const BATCH_SIZE = 400;
+        for (let i = 0; i < expSnapshot.docs.length; i += BATCH_SIZE) {
+          const chunk = expSnapshot.docs.slice(i, i + BATCH_SIZE);
+          const batch = writeBatch(db);
+          chunk.forEach((expenseDoc) => {
+            batch.update(expenseDoc.ref, { category: trimmed });
+          });
+          await batch.commit();
+        }
       }
     }
 

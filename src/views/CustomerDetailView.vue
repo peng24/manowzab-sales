@@ -66,6 +66,26 @@
         </div>
       </div>
 
+      <!-- Error Banner -->
+      <p
+        v-if="loadError"
+        role="alert"
+        class="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+      >
+        โหลดประวัติการสั่งซื้อไม่สำเร็จ: {{ loadError }}
+        <button @click="fetchCustomerSales" class="ml-2 underline font-bold cursor-pointer">
+          ลองอีกครั้ง
+        </button>
+      </p>
+
+      <!-- 500-Order Cap Notice -->
+      <p
+        v-else-if="!loading && allCustomerSales.length >= 500"
+        class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-800"
+      >
+        ⚠️ แสดงและคำนวณยอดรวมจากรายการสั่งซื้อล่าสุด 500 รายการแรกในช่วงเวลาที่เลือก
+      </p>
+
       <!-- Loading State -->
       <div v-if="loading" class="flex h-64 items-center justify-center">
         <div class="flex flex-col items-center gap-2">
@@ -256,12 +276,14 @@ const props = defineProps({
 
 // State
 const loading = ref(true);
+const loadError = ref("");
 const allCustomerSales = ref([]);
 const currentPage = ref(1);
 const pageSize = 10;
 const selectedFilter = ref("all");
 const totalSpent = ref(0);
 const totalOrders = ref(0);
+let fetchGeneration = 0;
 
 // Date Filter Options
 const dateFilters = [
@@ -288,7 +310,9 @@ const sales = computed(() => {
 
 // Methods
 const fetchCustomerSales = async () => {
+  const request = ++fetchGeneration;
   loading.value = true;
+  loadError.value = "";
   currentPage.value = 1;
 
   try {
@@ -307,12 +331,15 @@ const fetchCustomerSales = async () => {
         break;
     }
 
-    const decodedCustomerName = props.name ? decodeURIComponent(props.name) : "";
+    // Vue Router already decodes route params; avoid double-decoding names with literal '%'
+    const customerName = props.name || "";
 
-    const { items: allItems } = await getSalesByCustomerName(decodedCustomerName, {
+    const { items: allItems } = await getSalesByCustomerName(customerName, {
       cutoffDate,
       limitCount: 500,
     });
+
+    if (request !== fetchGeneration) return;
 
     allCustomerSales.value = allItems || [];
     totalOrders.value = allCustomerSales.value.length;
@@ -322,8 +349,16 @@ const fetchCustomerSales = async () => {
     );
   } catch (error) {
     console.error("Error fetching customer sales:", error);
+    if (request === fetchGeneration) {
+      allCustomerSales.value = [];
+      totalOrders.value = 0;
+      totalSpent.value = 0;
+      loadError.value = error.message || "เกิดข้อผิดพลาดในการโหลดข้อมูล";
+    }
   } finally {
-    loading.value = false;
+    if (request === fetchGeneration) {
+      loading.value = false;
+    }
   }
 };
 

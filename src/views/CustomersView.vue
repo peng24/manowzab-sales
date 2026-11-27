@@ -591,7 +591,8 @@ import Swal from "sweetalert2";
 import { format } from "date-fns";
 import { th } from "date-fns/locale";
 import { formatThaiDateTime } from "../utils/dateUtils.js";
-import { sanitizeCustomerId } from "../utils/formatUtils.js";
+import { sanitizeCustomerId, escapeHtml } from "../utils/formatUtils.js";
+import { upsertCustomer, deleteCustomer as deleteCustomerService } from "../services/salesService.js";
 import { useSalesStore } from "../stores/salesStore.js";
 
 // --- State ---
@@ -846,10 +847,13 @@ const saveCustomer = async () => {
     };
 
     if (isEditing.value) {
-      // Update
-      // Don't update name (ID)
-      const { name, ...updateData } = payload;
-      await updateDoc(customerRef, updateData);
+      // Update via service (checks isMerging lock)
+      await upsertCustomer({
+        name: customerId,
+        phoneNumber: formData.value.phoneNumber || "",
+        address: formData.value.address || "",
+        note: formData.value.note || "",
+      });
       Swal.fire({
         icon: "success",
         title: "แก้ไขข้อมูลสำเร็จ",
@@ -879,6 +883,9 @@ const saveCustomer = async () => {
 
     closeModal();
     await customerStore.fetchCustomers(true); // Refresh customer list
+    if (searchQuery.value.trim()) {
+      await customerStore.searchCustomers(searchQuery.value);
+    }
   } catch (error) {
     console.error("Error saving customer:", error);
     Swal.fire({ icon: "error", title: "บันทึกไม่สำเร็จ", text: error.message });
@@ -893,7 +900,7 @@ const deleteCustomer = async (customer) => {
     const result = await Swal.fire({
       icon: "warning",
       title: "ยืนยันการลบ",
-      html: `ต้องการลบข้อมูลลูกค้า <b>"${customer.name}"</b> หรือไม่?`,
+      html: `ต้องการลบข้อมูลลูกค้า <b>"${escapeHtml(customer.name)}"</b> หรือไม่?`,
       showCancelButton: true,
       showDenyButton: false,
       confirmButtonColor: "#ef4444",
@@ -904,9 +911,12 @@ const deleteCustomer = async (customer) => {
 
     if (result.isConfirmed) {
       try {
-        await deleteDoc(doc(db, "customers", customer.id));
+        await deleteCustomerService(customer.id);
         extraMergeCustomers.value = [];
         await customerStore.fetchCustomers(true); // Refresh customer list
+        if (searchQuery.value.trim()) {
+          await customerStore.searchCustomers(searchQuery.value);
+        }
         await Swal.fire({
           icon: "success",
           title: "ลบสำเร็จ! (Customer deleted successfully)",
@@ -977,11 +987,13 @@ const handleMergeSubmit = async () => {
     return;
   }
 
+  const safeSource = escapeHtml(mergeSource.value);
+  const safeTarget = escapeHtml(mergeTarget.value);
   const result = await Swal.fire({
     icon: "warning",
     title: "ยืนยันการรวมข้อมูล",
-    html: `คุณกำลังจะรวมข้อมูลลูกค้า <b>"${mergeSource.value}"</b> เข้ากับ <b>"${mergeTarget.value}"</b><br><br>` +
-      `<p class="text-sm text-red-500 font-semibold">⚠️ ข้อมูลประวัติการสั่งซื้อของ "${mergeSource.value}" ทั้งหมดจะถูกย้าย และบัญชีจะถูกลบถาวร การดำเนินการนี้ไม่สามารถย้อนกลับได้</p>`,
+    html: `คุณกำลังจะรวมข้อมูลลูกค้า <b>"${safeSource}"</b> เข้ากับ <b>"${safeTarget}"</b><br><br>` +
+      `<p class="text-sm text-red-500 font-semibold">⚠️ ข้อมูลประวัติการสั่งซื้อของ "${safeSource}" ทั้งหมดจะถูกย้าย และบัญชีจะถูกลบถาวร การดำเนินการนี้ไม่สามารถย้อนกลับได้</p>`,
     showCancelButton: true,
     confirmButtonColor: "#3b82f6",
     cancelButtonColor: "#6b7280",
@@ -996,6 +1008,9 @@ const handleMergeSubmit = async () => {
     const res = await salesStore.mergeCustomers(mergeSource.value, mergeTarget.value);
     extraMergeCustomers.value = [];
     await customerStore.fetchCustomers(true); // Refresh customer list
+    if (searchQuery.value.trim()) {
+      await customerStore.searchCustomers(searchQuery.value);
+    }
     await Swal.fire({
       icon: "success",
       title: "รวมข้อมูลลูกค้าสำเร็จ",

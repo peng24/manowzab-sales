@@ -198,31 +198,30 @@ const defaultOptions = {
         };
       },
       display: function (ctx) {
+        if (!ctx.chart.isDatasetVisible(ctx.datasetIndex)) return false;
         const datasets = ctx.chart.data.datasets;
         const currentDataset = datasets[ctx.datasetIndex];
         const currentStack = currentDataset?.stack;
         const dataIndex = ctx.dataIndex;
 
-        // Calculate stack sum for this index
+        // Calculate visible stack sum for this index
         let sum = 0;
-        datasets.forEach((dataset) => {
-          if (!currentStack || dataset.stack === currentStack) {
-            const val = dataset.data[dataIndex];
-            sum += val || 0;
+        let lastVisibleInStackIndex = -1;
+        for (let i = 0; i < datasets.length; i++) {
+          if (!ctx.chart.isDatasetVisible(i)) continue;
+          if (!currentStack || datasets[i].stack === currentStack) {
+            const val = datasets[i].data[dataIndex] || 0;
+            sum += val;
+            if (val > 0) {
+              lastVisibleInStackIndex = i;
+            }
           }
-        });
+        }
 
         // Hide label if sum is zero
         if (sum === 0) return false;
 
-        // Find the last dataset index for this stack that has non-zero data
-        let lastInStackIndex = -1;
-        for (let i = 0; i < datasets.length; i++) {
-          if (!currentStack || datasets[i].stack === currentStack) {
-            lastInStackIndex = i;
-          }
-        }
-        return ctx.datasetIndex === lastInStackIndex;
+        return ctx.datasetIndex === lastVisibleInStackIndex;
       },
       formatter: (value, ctx) => {
         const datasets = ctx.chart.data.datasets;
@@ -231,7 +230,8 @@ const defaultOptions = {
         const dataIndex = ctx.dataIndex;
 
         let sum = 0;
-        datasets.forEach((dataset) => {
+        datasets.forEach((dataset, i) => {
+          if (!ctx.chart.isDatasetVisible(i)) return;
           if (!currentStack || dataset.stack === currentStack) {
             const val = dataset.data[dataIndex];
             sum += val || 0;
@@ -283,10 +283,17 @@ const defaultOptions = {
 // Simple deep merge helper
 function deepMerge(target, source) {
   const output = { ...target };
-  if (target && typeof target === "object" && source && typeof source === "object") {
+  if (
+    target &&
+    typeof target === "object" &&
+    !Array.isArray(target) &&
+    source &&
+    typeof source === "object" &&
+    !Array.isArray(source)
+  ) {
     Object.keys(source).forEach((key) => {
-      if (source[key] && typeof source[key] === "object") {
-        if (!(key in target)) {
+      if (source[key] && typeof source[key] === "object" && !Array.isArray(source[key])) {
+        if (!(key in target) || typeof target[key] !== "object" || Array.isArray(target[key])) {
           Object.assign(output, { [key]: source[key] });
         } else {
           output[key] = deepMerge(target[key], source[key]);

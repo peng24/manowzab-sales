@@ -450,7 +450,7 @@
               <input type="checkbox" :disabled="inputs.maritalStatus !== 'marriedNoIncome'" v-model="hasSpouseAllowance" class="rounded text-emerald-600 h-4 w-4 cursor-pointer" />
             </div>
             <div class="mt-2 text-sm font-bold text-gray-900 bg-gray-50 p-2 rounded-lg border border-gray-200">
-              {{ hasSpouseAllowance ? '฿' + formatCurrency(selectedForm === 'pnd94' ? 30000 : 60000) : '฿0' }}
+              ฿{{ formatCurrency(activeCalculation.allowances.parts.spouse) }}
             </div>
             <p class="text-[10px] text-gray-400 mt-1">ตรวจคุณสมบัติคู่สมรสตามแบบที่เลือก</p>
           </div>
@@ -459,7 +459,7 @@
           <div class="p-3 rounded-xl border border-gray-200 bg-white">
             <div class="flex items-center justify-between">
               <label for="tax-firstChildCount" class="font-bold text-gray-800">3. บุตรที่ได้สิทธิปกติ ({{ selectedForm === 'pnd94' ? '15,000' : '30,000' }} บ./คน)</label>
-              <span class="font-bold text-emerald-700">฿{{ formatCurrency(firstChildCount * (selectedForm === 'pnd94' ? 15000 : 30000)) }}</span>
+              <span class="font-bold text-emerald-700">฿{{ formatCurrency(Math.min(20, Math.floor(nonNegative(firstChildCount))) * (selectedForm === 'pnd94' ? 15000 : 30000)) }}</span>
             </div>
             <div class="mt-2 flex items-center gap-2">
               <input
@@ -477,7 +477,7 @@
           <div class="p-3 rounded-xl border border-gray-200 bg-white">
             <div class="flex items-center justify-between">
               <label for="tax-secondChildCount" class="font-bold text-gray-800">4. บุตรคนที่ 2 ขึ้นไป (เกิดปี 61+)</label>
-              <span class="font-bold text-emerald-700">฿{{ formatCurrency(secondChildCount * (selectedForm === 'pnd94' ? 45000 : 60000)) }}</span>
+              <span class="font-bold text-emerald-700">฿{{ formatCurrency(Math.min(20, Math.floor(nonNegative(secondChildCount))) * (selectedForm === 'pnd94' ? 45000 : 60000)) }}</span>
             </div>
             <div class="mt-2 flex items-center gap-2">
               <input
@@ -495,7 +495,7 @@
           <div class="p-3 rounded-xl border border-gray-200 bg-white">
             <div class="flex items-center justify-between">
               <label for="tax-parentsCareCount" class="font-bold text-gray-800">5. อุปการะบิดามารดา (อายุ 60+)</label>
-              <span class="font-bold text-emerald-700">฿{{ formatCurrency(parentsCareCount * (selectedForm === 'pnd94' ? 15000 : 30000)) }}</span>
+              <span class="font-bold text-emerald-700">฿{{ formatCurrency(activeCalculation.allowances.parts.parents) }}</span>
             </div>
             <div class="mt-2 flex items-center gap-2">
               <input

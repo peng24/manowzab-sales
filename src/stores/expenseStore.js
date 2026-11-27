@@ -143,7 +143,12 @@ export const useExpenseStore = defineStore("expense", {
         summary[cat].count += 1;
       });
 
-      if (state.autoOverheadEnabled && this.totalOverheadCost > 0) {
+      if (
+        state.autoOverheadEnabled &&
+        this.totalOverheadCost > 0 &&
+        (state.selectedCategory === "all" ||
+          state.selectedCategory === state.autoOverheadCategory)
+      ) {
         const cat = state.autoOverheadCategory;
         grandTotal += this.totalOverheadCost;
         if (!summary[cat]) {
@@ -305,7 +310,10 @@ export const useExpenseStore = defineStore("expense", {
         const updated = await updateExpenseCategory(id, newName, oldName);
         const idx = this.categories.findIndex((cat) => cat.id === id);
         if (idx !== -1) {
-          this.categories[idx] = updated;
+          this.categories[idx] = { ...this.categories[idx], ...updated };
+        }
+        if (oldName && this.selectedCategory === oldName) {
+          this.selectedCategory = updated.name;
         }
         await this.fetchExpenses().catch(() => {});
         return updated;
@@ -321,7 +329,10 @@ export const useExpenseStore = defineStore("expense", {
     async removeCategory(id, categoryName = null) {
       try {
         await deleteExpenseCategory(id, categoryName);
-        await this.fetchCategories();
+        if (categoryName && this.selectedCategory === categoryName) {
+          this.selectedCategory = "all";
+        }
+        await this.fetchCategories(true);
       } catch (error) {
         console.error("Error in removeCategory:", error);
         throw error;
