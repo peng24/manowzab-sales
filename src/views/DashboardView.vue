@@ -146,24 +146,14 @@
               <span>🗓️</span> กำหนดช่วงวัน:
             </span>
 
-            <div class="flex items-center gap-1.5 flex-1 sm:flex-initial">
-              <span class="text-gray-500">ตั้งแต่วันที่</span>
-              <input
-                type="date"
-                v-model="customStartDate"
-                aria-label="ตั้งแต่วันที่"
-                class="rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-900 shadow-xs focus:border-blue-500 focus:ring-blue-500 cursor-pointer"
-              />
+            <div class="flex items-center gap-1.5 w-full sm:w-44">
+              <span class="text-gray-500 shrink-0">ตั้งแต่</span>
+              <ThaiDatePicker v-model="customStartDate" />
             </div>
 
-            <div class="flex items-center gap-1.5 flex-1 sm:flex-initial">
-              <span class="text-gray-500">ถึงวันที่</span>
-              <input
-                type="date"
-                v-model="customEndDate"
-                aria-label="ถึงวันที่"
-                class="rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-900 shadow-xs focus:border-blue-500 focus:ring-blue-500 cursor-pointer"
-              />
+            <div class="flex items-center gap-1.5 w-full sm:w-44">
+              <span class="text-gray-500 shrink-0">ถึง</span>
+              <ThaiDatePicker v-model="customEndDate" />
             </div>
 
             <button
@@ -191,7 +181,7 @@
         <div class="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
           <!-- Hero Card 1: Net Profit (กำไรสุทธิ) -->
           <div
-            class="relative overflow-hidden rounded-2xl p-3.5 md:p-4 transition-all duration-200 hover:shadow-md"
+            class="relative rounded-2xl p-3.5 md:p-4 transition-all duration-200 hover:shadow-md"
             :class="
               netProfit >= 0
                 ? 'bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white shadow-sm shadow-emerald-600/15'
@@ -405,7 +395,47 @@
             </router-link>
           </div>
 
-          <div class="overflow-x-auto">
+          <!-- Mobile Card List (< md) -->
+          <div class="divide-y divide-gray-100 md:hidden">
+            <div v-if="recentTransactions.length === 0" class="px-6 py-10 text-center text-sm text-gray-400">
+              ไม่มีรายการในช่วงเวลานี้
+            </div>
+            <div
+              v-for="tx in recentTransactions"
+              :key="'mob-' + tx.id"
+              class="p-4 flex items-start justify-between gap-3 hover:bg-slate-50/80 transition-colors"
+            >
+              <div class="min-w-0 space-y-1">
+                <router-link
+                  v-if="tx.customerName"
+                  :to="{ name: 'CustomerDetail', params: { name: tx.customerName } }"
+                  class="text-sm font-bold text-blue-600 hover:underline block truncate"
+                >
+                  {{ tx.customerName }}
+                </router-link>
+                <span v-else class="text-sm font-semibold text-gray-400">ไม่ระบุ</span>
+                <p class="text-[11px] text-gray-400 font-mono">
+                  {{ formatDate(tx.dateTime) }} • {{ tx.orderNo || "-" }}
+                </p>
+                <span
+                  class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+                  :class="{
+                    'bg-amber-50 text-amber-700 border border-amber-200/60': tx.type === 'COD',
+                    'bg-indigo-50 text-indigo-700 border border-indigo-200/60': tx.type !== 'COD',
+                  }"
+                >
+                  {{ tx.type === 'COD' ? '📦 COD' : '💳 โอนเงิน' }}
+                  <span v-if="tx.itemCount && tx.itemCount > 1" class="ml-1">({{ tx.itemCount }} ตัว)</span>
+                </span>
+              </div>
+              <p class="text-base font-black text-gray-900 shrink-0">
+                ฿{{ formatCurrency(tx.amount) }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Desktop Table (>= md) -->
+          <div class="hidden md:block overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-100">
               <thead class="bg-gray-50/70">
                 <tr>
@@ -518,6 +548,7 @@ import { Wallet, ShoppingBag, ArrowRightLeft, Truck, Calendar, Receipt, Trending
 // Components
 import PullToRefresh from "../components/PullToRefresh.vue";
 import SalesChart from "../components/SalesChart.vue";
+import ThaiDatePicker from "../components/ThaiDatePicker.vue";
 
 // --- Store ---
 const salesStore = useSalesStore();

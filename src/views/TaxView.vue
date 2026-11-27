@@ -415,9 +415,18 @@
               กรอกเฉพาะยอดจ่ายจริงที่เข้าเงื่อนไขและมีหลักฐาน ในช่วงของแบบที่เลือก
             </p>
           </div>
-          <div class="text-right">
-            <span class="text-xs text-gray-400">ค่าลดหย่อนที่ใช้ได้จริง</span>
-            <p class="text-base font-black text-emerald-700">฿{{ formatCurrency(activeAllowancesTotal) }}</p>
+          <div class="flex items-center gap-3">
+            <button
+              type="button"
+              @click="resetCurrentTaxInputs"
+              class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors cursor-pointer"
+            >
+              ล้างค่าลดหย่อน
+            </button>
+            <div class="text-right">
+              <span class="text-xs text-gray-400">ค่าลดหย่อนที่ใช้ได้จริง</span>
+              <p class="text-base font-black text-emerald-700">฿{{ formatCurrency(activeAllowancesTotal) }}</p>
+            </div>
           </div>
         </div>
 
@@ -825,6 +834,21 @@ watch([selectedYear, selectedForm], () => {
   if (!profiles[key]) profiles[key] = emptyTaxInputs();
 }, { immediate: true, flush: "sync" });
 const inputs = computed(() => profiles[`${selectedYear.value}:${selectedForm.value}`]);
+const resetCurrentTaxInputs = async () => {
+  const res = await Swal.fire({
+    icon: "question",
+    title: "ล้างค่าลดหย่อน?",
+    text: `ต้องการรีเซ็ตค่าลดหย่อนทั้งหมดของ ${selectedForm.value === "pnd94" ? "ภ.ง.ด. 94" : "ภ.ง.ด. 90"} ปี พ.ศ. ${selectedYear.value + 543} ใช่หรือไม่?`,
+    showCancelButton: true,
+    confirmButtonColor: "#ef4444",
+    cancelButtonColor: "#6b7280",
+    confirmButtonText: "ล้างค่า",
+    cancelButtonText: "ยกเลิก",
+  });
+  if (res.isConfirmed) {
+    profiles[`${selectedYear.value}:${selectedForm.value}`] = emptyTaxInputs();
+  }
+};
 const rules = computed(() => taxRules(selectedYear.value));
 const field = key => computed({ get: () => inputs.value[key], set: value => { inputs.value[key] = value; } });
 const hasSpouseAllowance = field("spouseAllowance");

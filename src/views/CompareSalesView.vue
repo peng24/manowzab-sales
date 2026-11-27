@@ -239,12 +239,15 @@
             <PiggyBank class="h-24 w-24" />
           </div>
           <div>
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold text-emerald-100 uppercase tracking-wider">กำไรสุทธิ (Net Profit)</span>
               <span class="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold text-white backdrop-blur-xs">
                 Margin {{ stats1.margin.toFixed(1) }}%
               </span>
             </div>
+            <p v-if="paymentTypeFilter !== 'all'" class="text-[10px] text-emerald-100/90 mt-0.5">
+              * หักรายจ่ายรวมทั้งร้าน (ทุกช่องทาง)
+            </p>
             <div class="mt-2 flex items-baseline justify-between">
               <h3 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
                 ฿{{ formatCurrency(stats1.netProfit) }}

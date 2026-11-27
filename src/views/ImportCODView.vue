@@ -167,19 +167,88 @@
       v-if="previewItems.length > 0"
       class="rounded-xl bg-white shadow-sm border border-gray-200 overflow-hidden"
     >
-      <div class="border-b border-gray-200 bg-gray-50 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <h3 class="text-lg font-bold text-gray-900 flex items-center gap-2">
-          <span>ตัวอย่างข้อมูล (Preview)</span>
-          <span class="text-xs font-normal text-gray-500">
-            ({{ previewItems.length }} รายการ)
-          </span>
-        </h3>
-        <p class="text-xs text-gray-500">
-          💡 สามารถตรวจสอบและแก้ไขจำนวนตัวย้อนหลังได้ที่หน้า <b>ประวัติยอดขายทั้งหมด</b>
-        </p>
+      <div class="border-b border-gray-200 bg-gray-50 px-5 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+            <span>ตัวอย่างข้อมูล (Preview)</span>
+            <span class="text-xs font-normal text-gray-500">
+              ({{ filteredPreviewItems.length }} / {{ previewItems.length }} รายการ)
+            </span>
+          </h3>
+          <p class="text-xs text-gray-500 mt-0.5">
+            💡 สามารถตรวจสอบและแก้ไขจำนวนตัวย้อนหลังได้ที่หน้า <b>ประวัติยอดขายทั้งหมด</b>
+          </p>
+        </div>
+        <!-- Status Filter Pills -->
+        <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+          <button
+            type="button"
+            @click="previewStatusFilter = 'all'"
+            class="rounded-lg px-2.5 py-1.5 border transition-colors cursor-pointer"
+            :class="previewStatusFilter === 'all' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-100'"
+          >
+            ทั้งหมด ({{ previewItems.length }})
+          </button>
+          <button
+            type="button"
+            @click="previewStatusFilter = 'new'"
+            class="rounded-lg px-2.5 py-1.5 border transition-colors cursor-pointer"
+            :class="previewStatusFilter === 'new' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'"
+          >
+            พร้อมนำเข้า ({{ readyItems.length }})
+          </button>
+          <button
+            type="button"
+            @click="previewStatusFilter = 'duplicate'"
+            class="rounded-lg px-2.5 py-1.5 border transition-colors cursor-pointer"
+            :class="previewStatusFilter === 'duplicate' ? 'bg-gray-600 text-white border-gray-600' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-100'"
+          >
+            ซ้ำ ({{ duplicateItemsCount }})
+          </button>
+          <button
+            v-if="blockedItemsCount > 0"
+            type="button"
+            @click="previewStatusFilter = 'blocked'"
+            class="rounded-lg px-2.5 py-1.5 border transition-colors cursor-pointer"
+            :class="previewStatusFilter === 'blocked' ? 'bg-red-600 text-white border-red-600' : 'bg-white text-red-700 border-red-200 hover:bg-red-50'"
+          >
+            ⚠️ ขัดแย้ง/ผิด ({{ blockedItemsCount }})
+          </button>
+        </div>
       </div>
 
-      <div class="overflow-x-auto">
+      <!-- Mobile Card List (< md) -->
+      <div class="divide-y divide-gray-100 md:hidden">
+        <div
+          v-for="(item, index) in filteredPreviewItems"
+          :key="'mob-' + item.orderNo + '-' + index"
+          class="p-4 space-y-1.5"
+          :class="{
+            'bg-red-50/70': item.importStatus === 'conflict' || item.importStatus === 'invalid',
+            'bg-gray-50/70 opacity-75': item.importStatus === 'duplicate',
+          }"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-mono font-bold text-gray-900 truncate">{{ item.orderNo || '-' }}</p>
+              <p class="text-sm font-semibold text-gray-800 truncate">{{ item.customerName || '-' }}</p>
+              <p class="text-[11px] text-gray-500">
+                {{ item.date && !isNaN(new Date(item.date).getTime()) ? formatDate(item.date) : 'วันที่ไม่ถูกต้อง' }}
+              </p>
+            </div>
+            <p class="text-base font-black text-amber-600 shrink-0">฿{{ formatCurrency(item.amount) }}</p>
+          </div>
+          <p
+            class="text-xs font-semibold"
+            :class="item.importStatus === 'new' ? 'text-emerald-700' : item.importStatus === 'duplicate' ? 'text-gray-500' : 'text-red-700'"
+          >
+            {{ item.importMessage }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Desktop Table (>= md) -->
+      <div class="hidden md:block overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200 text-left">
           <thead class="bg-gray-50">
             <tr>
@@ -223,9 +292,13 @@
           </thead>
           <tbody class="bg-white divide-y divide-gray-200">
             <tr
-              v-for="(item, index) in previewItems"
+              v-for="(item, index) in filteredPreviewItems"
               :key="`${item.orderNo}-${index}`"
               class="hover:bg-gray-50 transition-colors"
+              :class="{
+                'bg-red-50/70 hover:bg-red-50': item.importStatus === 'conflict' || item.importStatus === 'invalid',
+                'bg-gray-50/60 opacity-75': item.importStatus === 'duplicate',
+              }"
             >
               <!-- Index Number -->
               <td class="px-4 py-3 whitespace-nowrap text-center text-xs text-gray-400 font-mono">
@@ -300,8 +373,17 @@ const salesStore = useSalesStore();
 
 const processing = ref(false);
 const importErrors = ref([]);
+const previewStatusFilter = ref("all");
 const readyItems = computed(() => previewItems.value.filter(i => i.importStatus === "new"));
-const blockedItems = computed(() => previewItems.value.some(i => ["invalid", "conflict"].includes(i.importStatus)));
+const duplicateItemsCount = computed(() => previewItems.value.filter(i => i.importStatus === "duplicate").length);
+const blockedItemsCount = computed(() => previewItems.value.filter(i => ["invalid", "conflict"].includes(i.importStatus)).length);
+const blockedItems = computed(() => blockedItemsCount.value > 0);
+const filteredPreviewItems = computed(() => {
+  if (previewStatusFilter.value === "new") return previewItems.value.filter(i => i.importStatus === "new");
+  if (previewStatusFilter.value === "duplicate") return previewItems.value.filter(i => i.importStatus === "duplicate");
+  if (previewStatusFilter.value === "blocked") return previewItems.value.filter(i => ["invalid", "conflict"].includes(i.importStatus));
+  return previewItems.value;
+});
 const isSaving = ref(false);
 const previewItems = ref([]);
 const processedFilesCount = ref(0);
@@ -683,6 +765,7 @@ const clearData = () => {
   if (processing.value || isSaving.value) return;
   importErrors.value = [];
   previewItems.value = [];
+  previewStatusFilter.value = "all";
   processedFilesCount.value = 0;
 };
 

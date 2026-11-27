@@ -60,39 +60,6 @@
           </select>
         </div>
 
-        <!-- Payment Type Filter (COD / Transfer) -->
-        <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
-          <label class="text-sm font-medium text-gray-700 sm:w-32">ประเภทรายการ:</label>
-          <div class="flex flex-wrap items-center gap-2 flex-1">
-            <button
-              type="button"
-              @click="typeFilter = 'all'"
-              class="px-3.5 py-1.5 text-xs font-bold rounded-lg border transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-slate-500"
-              :class="typeFilter === 'all' ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'"
-            >
-              ทั้งหมด (All)
-            </button>
-            <button
-              type="button"
-              @click="typeFilter = 'COD'"
-              class="px-3.5 py-1.5 text-xs font-bold rounded-lg border transition-all cursor-pointer flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-amber-500"
-              :class="typeFilter === 'COD' ? 'bg-amber-600 text-white border-amber-600 shadow-xs ring-2 ring-amber-200' : 'bg-white text-amber-700 border-amber-300 hover:bg-amber-50'"
-            >
-              <span>📦 เก็บเงินปลายทาง (COD)</span>
-              <span v-if="sales.length > 0" class="text-[11px] font-normal opacity-90">({{ codCount }})</span>
-            </button>
-            <button
-              type="button"
-              @click="typeFilter = 'Transfer'"
-              class="px-3.5 py-1.5 text-xs font-bold rounded-lg border transition-all cursor-pointer flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-blue-500"
-              :class="typeFilter === 'Transfer' ? 'bg-blue-600 text-white border-blue-600 shadow-xs ring-2 ring-blue-200' : 'bg-white text-blue-700 border-blue-300 hover:bg-blue-50'"
-            >
-              <span>💳 โอนเงิน (Transfer)</span>
-              <span v-if="sales.length > 0" class="text-[11px] font-normal opacity-90">({{ transferCount }})</span>
-            </button>
-          </div>
-        </div>
-
         <!-- Dynamic Inputs Based on Mode -->
         <div
           class="flex flex-col sm:flex-row gap-4 items-start sm:items-center"
@@ -105,51 +72,15 @@
           <!-- Custom Date Range -->
           <div
             v-if="filterMode === 'custom'"
-            class="flex-1 flex flex-col sm:flex-row gap-3"
+            class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3"
           >
-            <div class="flex-1">
-              <label class="block text-xs text-gray-500 mb-1"
-                >วันที่เริ่มต้น</label
-              >
-              <div class="relative">
-                <input
-                  type="date"
-                  v-model="customStartDate"
-                  aria-label="วันที่เริ่มต้น"
-                  class="absolute inset-0 h-full w-full opacity-0 cursor-pointer z-10"
-                  @click="
-                    $event.target.showPicker ? $event.target.showPicker() : null
-                  "
-                />
-                <div
-                  class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm flex items-center justify-between font-medium text-gray-900 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500"
-                >
-                  <span>{{ formatThaiDateDisplay(customStartDate) }}</span>
-                  <Calendar class="h-4 w-4 text-gray-400" aria-hidden="true" />
-                </div>
-              </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">วันที่เริ่มต้น</label>
+              <ThaiDatePicker v-model="customStartDate" />
             </div>
-            <div class="flex-1">
-              <label class="block text-xs text-gray-500 mb-1"
-                >วันที่สิ้นสุด</label
-              >
-              <div class="relative">
-                <input
-                  type="date"
-                  v-model="customEndDate"
-                  aria-label="วันที่สิ้นสุด"
-                  class="absolute inset-0 h-full w-full opacity-0 cursor-pointer z-10"
-                  @click="
-                    $event.target.showPicker ? $event.target.showPicker() : null
-                  "
-                />
-                <div
-                  class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm flex items-center justify-between font-medium text-gray-900 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500"
-                >
-                  <span>{{ formatThaiDateDisplay(customEndDate) }}</span>
-                  <Calendar class="h-4 w-4 text-gray-400" aria-hidden="true" />
-                </div>
-              </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">วันที่สิ้นสุด</label>
+              <ThaiDatePicker v-model="customEndDate" />
             </div>
           </div>
 
@@ -402,8 +333,90 @@
         </div>
       </div>
 
-      <!-- Table -->
-      <div class="overflow-x-auto">
+      <!-- Mobile Card List (< md) -->
+      <div class="divide-y divide-gray-100 md:hidden">
+        <div v-if="loading" class="px-6 py-10 text-center text-sm text-gray-500">
+          กำลังโหลดข้อมูล...
+        </div>
+        <div v-else-if="filteredSales.length === 0" class="px-6 py-10 text-center text-sm text-gray-500">
+          ไม่พบรายการขายที่ตรงกับเงื่อนไข
+        </div>
+        <div
+          v-for="sale in paginatedSales"
+          :key="'mob-' + sale.id"
+          class="p-4 space-y-2.5 hover:bg-gray-50/70 transition-colors"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span
+                  class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+                  :class="sale.type === 'COD' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'"
+                >
+                  {{ sale.type === "COD" ? "COD" : "โอนเงิน" }}
+                </span>
+                <router-link
+                  v-if="sale.customerName"
+                  :to="{ name: 'CustomerDetail', params: { name: sale.customerName } }"
+                  class="text-sm font-bold text-blue-600 hover:underline truncate"
+                >
+                  {{ sale.customerName }}
+                </router-link>
+                <span v-else class="text-sm font-semibold text-gray-400">ไม่ระบุ</span>
+              </div>
+              <p class="text-[11px] text-gray-400 font-mono mt-0.5">
+                {{ formatDate(sale.dateTime) }} • {{ sale.orderNo || "-" }}
+              </p>
+            </div>
+            <p class="text-base font-black text-gray-900 shrink-0">
+              ฿{{ formatCurrency(sale.amount) }}
+            </p>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <!-- Inline Item Count Stepper -->
+            <div class="inline-flex items-center gap-1 bg-indigo-50/50 p-1 rounded-lg border border-indigo-100">
+              <button
+                type="button"
+                @click.stop="quickStepItem(sale, -1)"
+                :disabled="(Number(sale.itemCount) || 1) <= 1 || savingItemIds.has(sale.id)"
+                class="h-7 w-7 rounded bg-white text-gray-700 font-bold text-xs flex items-center justify-center border border-gray-200 disabled:opacity-30 cursor-pointer"
+              >-</button>
+              <button
+                type="button"
+                @click.stop="openQuickCountModal(sale)"
+                :disabled="savingItemIds.has(sale.id)"
+                class="px-2.5 py-1 text-xs font-bold rounded-md flex items-center gap-1 cursor-pointer"
+                :class="isItemVerified(sale) ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-gray-700 border border-dashed border-gray-300'"
+              >
+                <span v-if="savingItemIds.has(sale.id)" class="animate-spin text-[10px]">⌛</span>
+                <span v-else-if="isItemVerified(sale)" class="text-emerald-600">✓</span>
+                <span>{{ sale.itemCount || 1 }} ตัว</span>
+              </button>
+              <button
+                type="button"
+                @click.stop="quickStepItem(sale, 1)"
+                :disabled="savingItemIds.has(sale.id)"
+                class="h-7 w-7 rounded bg-white text-gray-700 font-bold text-xs flex items-center justify-center border border-gray-200 disabled:opacity-30 cursor-pointer"
+              >+</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                @click="openEditModal(sale)"
+                class="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 border border-amber-200 cursor-pointer"
+              >แก้ไข</button>
+              <button
+                type="button"
+                @click="deleteSale(sale)"
+                class="rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 border border-red-200 cursor-pointer"
+              >ลบ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop Table (>= md) -->
+      <div class="hidden md:block overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
           <thead class="bg-gray-50">
             <tr>

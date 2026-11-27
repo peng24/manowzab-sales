@@ -14,7 +14,7 @@
       <div class="flex flex-wrap gap-2 w-full md:w-auto">
         <button
           @click="openMergeModal()"
-          class="flex items-center rounded-lg bg-gray-150 px-4 py-2 font-semibold text-gray-700 hover:bg-gray-200 border border-gray-300 transition-colors shadow-sm text-sm"
+          class="flex items-center rounded-xl bg-gray-100 px-4 py-2 font-semibold text-gray-700 hover:bg-gray-200 border border-gray-300 transition-colors shadow-2xs text-sm cursor-pointer"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -71,9 +71,24 @@
         <input
           type="text"
           v-model="searchQuery"
-          placeholder="ค้นหาชื่อลูกค้า หรือเบอร์โทร..."
-          class="block w-full rounded-lg border-gray-300 pl-10 focus:border-blue-500 focus:ring-blue-500"
+          placeholder="ค้นหาชื่อลูกค้า (พิมพ์ชื่อขึ้นต้น)..."
+          class="block w-full rounded-xl border-gray-300 pl-10 pr-20 focus:border-blue-500 focus:ring-blue-500 text-sm"
         />
+        <span
+          v-if="customerStore.searchLoading"
+          class="absolute inset-y-0 right-8 flex items-center text-xs text-blue-500 animate-pulse"
+        >
+          ค้นหา...
+        </span>
+        <button
+          v-if="searchQuery"
+          type="button"
+          @click="searchQuery = ''"
+          aria-label="ล้างคำค้นหา"
+          class="absolute inset-y-0 right-2.5 flex items-center text-gray-400 hover:text-gray-600 text-sm cursor-pointer"
+        >
+          ✕
+        </button>
       </div>
     </div>
 
@@ -81,7 +96,65 @@
     <div
       class="rounded-xl bg-white shadow-sm border border-gray-200 overflow-hidden"
     >
-      <div class="overflow-x-auto">
+      <!-- Mobile Card List (< md) -->
+      <div class="divide-y divide-gray-100 md:hidden">
+        <div v-if="loading" class="px-6 py-10 text-center text-sm text-gray-500">
+          กำลังโหลดข้อมูล...
+        </div>
+        <div v-else-if="filteredCustomers.length === 0" class="px-6 py-10 text-center text-sm text-gray-500">
+          ไม่พบข้อมูลลูกค้า
+        </div>
+        <div
+          v-for="customer in filteredCustomers"
+          :key="'mob-' + customer.id"
+          class="p-4 space-y-2.5 hover:bg-gray-50/70 transition-colors"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="h-10 w-10 shrink-0 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold">
+                {{ (customer.name || customer.id || "?").charAt(0).toUpperCase() }}
+              </div>
+              <div class="min-w-0">
+                <router-link
+                  :to="{ name: 'CustomerDetail', params: { name: customer.name } }"
+                  class="text-sm font-bold text-blue-600 hover:underline block truncate"
+                >
+                  {{ customer.name }}
+                </router-link>
+                <p class="text-xs text-gray-500 mt-0.5">
+                  {{ customer.phoneNumber ? '📞 ' + customer.phoneNumber : 'ไม่มีเบอร์โทร' }}
+                </p>
+              </div>
+            </div>
+          </div>
+          <p v-if="customer.address" class="text-xs text-gray-500 line-clamp-2">
+            📍 {{ customer.address }}
+          </p>
+          <p v-if="customer.note" class="text-xs text-amber-700 bg-amber-50 rounded-lg px-2.5 py-1">
+            📝 {{ customer.note }}
+          </p>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              @click="openModal(customer)"
+              class="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 border border-amber-200 cursor-pointer"
+            >แก้ไข</button>
+            <button
+              type="button"
+              @click="openMergeModal(customer)"
+              class="rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 border border-blue-200 cursor-pointer"
+            >รวมชื่อ</button>
+            <button
+              type="button"
+              @click="deleteCustomer(customer)"
+              class="rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 border border-red-200 cursor-pointer"
+            >ลบ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop Table (>= md) -->
+      <div class="hidden md:block overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
           <thead class="bg-gray-50">
             <tr>
@@ -516,13 +589,13 @@
                 ตัวอย่างข้อมูลหลังรวมสำเร็จ (Merged Preview)
               </h4>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div class="space-y-1 bg-white p-3 rounded-lg border border-gray-150">
+                <div class="space-y-1 bg-white p-3 rounded-lg border border-gray-200">
                   <div class="text-gray-400 font-medium">ชื่อลูกค้าหลักที่จะคงไว้:</div>
                   <div class="font-bold text-gray-800 text-sm">{{ targetProfile.name }}</div>
                   <div class="text-gray-400 font-medium mt-2">เบอร์โทรศัพท์:</div>
                   <div class="font-medium text-gray-800">{{ mergedTargetPreview.phoneNumber }}</div>
                 </div>
-                <div class="space-y-1 bg-white p-3 rounded-lg border border-gray-150">
+                <div class="space-y-1 bg-white p-3 rounded-lg border border-gray-200">
                   <div class="text-gray-400 font-medium">ที่อยู่จัดส่ง:</div>
                   <div class="font-medium text-gray-800 leading-relaxed">{{ mergedTargetPreview.address }}</div>
                   <div class="text-gray-400 font-medium mt-2">หมายเหตุ:</div>
@@ -537,7 +610,7 @@
             </div>
 
             <!-- Warning and Actions -->
-            <div class="flex justify-end gap-3 pt-4 border-t border-gray-150">
+            <div class="flex justify-end gap-3 pt-4 border-t border-gray-200">
               <button
                 type="button"
                 @click="closeMergeModal"
@@ -781,14 +854,23 @@ watch(mergeSource, async (newVal) => {
   }
 });
 
+const handleGlobalKeydown = (e) => {
+  if (e.key === "Escape") {
+    if (showMergeModal.value && !isMerging.value) closeMergeModal();
+    else if (showModal.value) closeModal();
+  }
+};
+
 // --- Fetch Data ---
 onMounted(() => {
+  window.addEventListener("keydown", handleGlobalKeydown);
   if (customerStore.customers.length === 0) {
     customerStore.fetchCustomers(true);
   }
 });
 
 onUnmounted(() => {
+  window.removeEventListener("keydown", handleGlobalKeydown);
   if (searchTimeout) clearTimeout(searchTimeout);
   if (mergeSourceTimeout) clearTimeout(mergeSourceTimeout);
   if (mergeTargetTimeout) clearTimeout(mergeTargetTimeout);

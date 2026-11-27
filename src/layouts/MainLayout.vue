@@ -180,83 +180,136 @@
     <!-- BOTTOM NAVIGATION (MOBILE ONLY < 768px)    -->
     <!-- ========================================== -->
     <nav
-      class="fixed bottom-0 left-0 right-0 z-50 flex min-h-16 w-full items-center justify-around border-t border-gray-200 bg-white shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] md:hidden pb-safe"
+      class="fixed bottom-0 left-0 right-0 z-40 flex min-h-16 w-full items-center justify-around border-t border-gray-200 bg-white shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] md:hidden pb-safe"
       aria-label="เมนูหลักแถบล่าง"
     >
       <router-link
         to="/"
-        class="flex flex-1 flex-col items-center justify-center py-1 text-gray-500 transition-colors"
+        class="flex flex-1 flex-col items-center justify-center py-1.5 text-gray-500 transition-colors"
         exact-active-class="text-blue-600 font-semibold"
       >
-        <component :is="LayoutDashboard" class="h-6 w-6 mb-0.5" aria-hidden="true" />
-        <span class="text-[10px]">ภาพรวม</span>
+        <component :is="LayoutDashboard" class="h-5 w-5 mb-0.5" aria-hidden="true" />
+        <span class="text-[11px]">ภาพรวม</span>
       </router-link>
 
       <router-link
         to="/transfer"
-        class="flex flex-1 flex-col items-center justify-center py-1 text-gray-500 transition-colors"
+        class="flex flex-1 flex-col items-center justify-center py-1.5 text-gray-500 transition-colors"
         active-class="text-blue-600 font-semibold"
       >
-        <component :is="CreditCard" class="h-6 w-6 mb-0.5" aria-hidden="true" />
-        <span class="text-[10px]">โอนเงิน</span>
-      </router-link>
-
-      <router-link
-        to="/import-cod"
-        class="flex flex-1 flex-col items-center justify-center py-1 text-gray-500 transition-colors"
-        active-class="text-blue-600 font-semibold"
-      >
-        <div class="relative">
-          <component :is="FileSpreadsheet" class="h-6 w-6 mb-0.5" aria-hidden="true" />
-        </div>
-        <span class="text-[10px]">นำเข้า</span>
-      </router-link>
-
-      <router-link
-        to="/all-sales"
-        class="flex flex-1 flex-col items-center justify-center py-1 text-gray-500 transition-colors"
-        active-class="text-blue-600 font-semibold"
-      >
-        <component :is="History" class="h-6 w-6 mb-0.5" aria-hidden="true" />
-        <span class="text-[10px]">ประวัติ</span>
+        <component :is="CreditCard" class="h-5 w-5 mb-0.5" aria-hidden="true" />
+        <span class="text-[11px]">โอนเงิน</span>
       </router-link>
 
       <router-link
         to="/expenses"
-        class="flex flex-1 flex-col items-center justify-center py-1 text-gray-500 transition-colors"
+        class="flex flex-1 flex-col items-center justify-center py-1.5 text-gray-500 transition-colors"
         active-class="text-blue-600 font-semibold"
       >
-        <component :is="Receipt" class="h-6 w-6 mb-0.5" aria-hidden="true" />
-        <span class="text-[10px]">รายจ่าย</span>
+        <component :is="Receipt" class="h-5 w-5 mb-0.5" aria-hidden="true" />
+        <span class="text-[11px]">รายจ่าย</span>
       </router-link>
 
       <router-link
-        to="/compare"
-        class="flex flex-1 flex-col items-center justify-center py-1 text-gray-500 transition-colors"
+        to="/all-sales"
+        class="flex flex-1 flex-col items-center justify-center py-1.5 text-gray-500 transition-colors"
         active-class="text-blue-600 font-semibold"
       >
-        <component :is="TrendingUp" class="h-6 w-6 mb-0.5" aria-hidden="true" />
-        <span class="text-[10px]">เปรียบเทียบ</span>
+        <component :is="History" class="h-5 w-5 mb-0.5" aria-hidden="true" />
+        <span class="text-[11px]">ประวัติ</span>
       </router-link>
 
-      <router-link
-        to="/tax"
-        class="flex flex-1 flex-col items-center justify-center py-1 text-gray-500 transition-colors"
-        active-class="text-blue-600 font-semibold"
+      <button
+        type="button"
+        @click="showMoreMenu = !showMoreMenu"
+        aria-label="เปิดเมนูเพิ่มเติม"
+        :aria-expanded="showMoreMenu"
+        class="flex flex-1 flex-col items-center justify-center py-1.5 transition-colors cursor-pointer"
+        :class="isMoreMenuActive || showMoreMenu ? 'text-blue-600 font-semibold' : 'text-gray-500'"
       >
-        <component :is="Calculator" class="h-6 w-6 mb-0.5" aria-hidden="true" />
-        <span class="text-[10px]">ภาษี</span>
-      </router-link>
-
-      <router-link
-        to="/customers"
-        class="flex flex-1 flex-col items-center justify-center py-1 text-gray-500 transition-colors"
-        active-class="text-blue-600 font-semibold"
-      >
-        <component :is="User" class="h-6 w-6 mb-0.5" aria-hidden="true" />
-        <span class="text-[10px]">ลูกค้า</span>
-      </router-link>
+        <component :is="LayoutGrid" class="h-5 w-5 mb-0.5" aria-hidden="true" />
+        <span class="text-[11px]">เมนูอื่น</span>
+      </button>
     </nav>
+
+    <!-- Mobile More Menu Bottom Sheet -->
+    <Teleport to="body">
+      <div
+        v-if="showMoreMenu"
+        role="dialog"
+        aria-modal="true"
+        aria-label="เมนูเพิ่มเติม"
+        class="fixed inset-0 z-50 md:hidden flex flex-col justify-end"
+      >
+        <div
+          class="absolute inset-0 bg-black/40 backdrop-blur-xs"
+          @click="showMoreMenu = false"
+          aria-hidden="true"
+        ></div>
+        <div class="relative rounded-t-3xl bg-white p-5 pb-safe shadow-2xl animate-fade-in-up space-y-4">
+          <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+            <h3 class="text-base font-bold text-gray-900">เมนูเพิ่มเติม</h3>
+            <button
+              type="button"
+              @click="showMoreMenu = false"
+              aria-label="ปิดเมนูเพิ่มเติม"
+              class="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 cursor-pointer"
+            >
+              <component :is="X" class="h-5 w-5" />
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-3 pb-2">
+            <router-link
+              to="/import-cod"
+              @click="showMoreMenu = false"
+              class="flex items-center gap-3 rounded-2xl border border-gray-100 bg-gray-50 p-3.5 text-sm font-semibold text-gray-800 hover:bg-blue-50 hover:border-blue-200 transition-colors"
+              active-class="bg-blue-50 border-blue-300 text-blue-700"
+            >
+              <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700 shrink-0">
+                <component :is="FileSpreadsheet" class="h-5 w-5" />
+              </div>
+              <span>นำเข้า COD</span>
+            </router-link>
+
+            <router-link
+              to="/compare"
+              @click="showMoreMenu = false"
+              class="flex items-center gap-3 rounded-2xl border border-gray-100 bg-gray-50 p-3.5 text-sm font-semibold text-gray-800 hover:bg-blue-50 hover:border-blue-200 transition-colors"
+              active-class="bg-blue-50 border-blue-300 text-blue-700"
+            >
+              <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700 shrink-0">
+                <component :is="TrendingUp" class="h-5 w-5" />
+              </div>
+              <span>เปรียบเทียบ</span>
+            </router-link>
+
+            <router-link
+              to="/tax"
+              @click="showMoreMenu = false"
+              class="flex items-center gap-3 rounded-2xl border border-gray-100 bg-gray-50 p-3.5 text-sm font-semibold text-gray-800 hover:bg-blue-50 hover:border-blue-200 transition-colors"
+              active-class="bg-blue-50 border-blue-300 text-blue-700"
+            >
+              <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 shrink-0">
+                <component :is="Calculator" class="h-5 w-5" />
+              </div>
+              <span>วางแผนภาษี</span>
+            </router-link>
+
+            <router-link
+              to="/customers"
+              @click="showMoreMenu = false"
+              class="flex items-center gap-3 rounded-2xl border border-gray-100 bg-gray-50 p-3.5 text-sm font-semibold text-gray-800 hover:bg-blue-50 hover:border-blue-200 transition-colors"
+              active-class="bg-blue-50 border-blue-300 text-blue-700"
+            >
+              <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-700 shrink-0">
+                <component :is="User" class="h-5 w-5" />
+              </div>
+              <span>ข้อมูลลูกค้า</span>
+            </router-link>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -268,16 +321,18 @@
 </style>
 
 <script setup>
-import { computed } from "vue";
-import { useRouter } from "vue-router";
+import { ref, computed, watch } from "vue";
+import { useRouter, useRoute } from "vue-router";
 import { signOut } from "firebase/auth";
 import { auth } from "../firebase";
 import { useSalesStore } from "../stores/salesStore.js";
 import { useCustomerStore } from "../stores/customerStore.js";
 import { useExpenseStore } from "../stores/expenseStore.js";
 import { formatThaiDate, formatThaiDateTime } from "../utils/dateUtils.js";
+import Swal from "sweetalert2";
 import {
   LayoutDashboard,
+  LayoutGrid,
   CreditCard,
   FileSpreadsheet,
   LogOut,
@@ -286,12 +341,27 @@ import {
   Receipt,
   TrendingUp,
   Calculator,
+  X,
 } from "lucide-vue-next";
 
 const router = useRouter();
+const route = useRoute();
 const salesStore = useSalesStore();
 const customerStore = useCustomerStore();
 const expenseStore = useExpenseStore();
+
+const showMoreMenu = ref(false);
+const moreMenuPaths = ["/import-cod", "/compare", "/tax", "/customers", "/customer"];
+const isMoreMenuActive = computed(() =>
+  moreMenuPaths.some((p) => route.path.startsWith(p))
+);
+
+watch(
+  () => route.path,
+  () => {
+    showMoreMenu.value = false;
+  }
+);
 
 const todayThaiDate = computed(() => formatThaiDate(new Date()));
 
@@ -309,6 +379,18 @@ const buildTimeFormatted = computed(() => {
 });
 
 const handleLogout = async () => {
+  const result = await Swal.fire({
+    icon: "question",
+    title: "ออกจากระบบ?",
+    text: "ต้องการออกจากระบบร้านมะนาวแซ่บใช่หรือไม่",
+    showCancelButton: true,
+    confirmButtonColor: "#ef4444",
+    cancelButtonColor: "#6b7280",
+    confirmButtonText: "ออกจากระบบ",
+    cancelButtonText: "ยกเลิก",
+  });
+  if (!result.isConfirmed) return;
+
   try {
     // Clean up store data and unsubscribe listeners
     customerStore.unsubscribeCustomers();
@@ -319,7 +401,11 @@ const handleLogout = async () => {
     router.replace("/login");
   } catch (error) {
     console.error("Logout error:", error);
-    alert("Logout failed: " + error.message);
+    Swal.fire({
+      icon: "error",
+      title: "ออกจากระบบไม่สำเร็จ",
+      text: error.message,
+    });
   }
 };
 </script>

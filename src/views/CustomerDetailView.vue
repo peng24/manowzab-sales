@@ -19,12 +19,34 @@
           <div
             class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between"
           >
-            <!-- Customer Name -->
-            <div>
-              <p class="text-sm font-medium text-blue-100 mb-2">ข้อมูลลูกค้า</p>
-              <h1 class="text-3xl md:text-4xl font-bold text-white">
+            <!-- Customer Name & Contact Profile -->
+            <div class="space-y-2">
+              <p class="text-sm font-medium text-blue-100">ข้อมูลลูกค้า</p>
+              <h1 class="text-2xl md:text-4xl font-bold text-white leading-tight">
                 {{ name }}
               </h1>
+              <div v-if="customerProfile" class="flex flex-wrap items-center gap-2 pt-1 text-xs text-blue-50">
+                <a
+                  v-if="customerProfile.phoneNumber"
+                  :href="'tel:' + customerProfile.phoneNumber"
+                  class="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 font-semibold hover:bg-white/25 transition-colors"
+                >
+                  📞 {{ customerProfile.phoneNumber }}
+                </a>
+                <span
+                  v-if="customerProfile.address"
+                  class="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 max-w-md truncate"
+                  :title="customerProfile.address"
+                >
+                  📍 {{ customerProfile.address }}
+                </span>
+                <span
+                  v-if="customerProfile.note"
+                  class="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-3 py-1 text-amber-100 font-medium"
+                >
+                  📝 {{ customerProfile.note }}
+                </span>
+              </div>
             </div>
 
             <!-- Right Section: Total & Filter -->
@@ -116,7 +138,37 @@
           </div>
         </div>
 
-        <div v-else class="overflow-x-auto">
+        <div v-else>
+          <!-- Mobile Card List (< md) -->
+          <div class="divide-y divide-gray-100 md:hidden">
+            <div
+              v-for="sale in sales"
+              :key="'mob-' + sale.id"
+              class="p-4 flex items-start justify-between gap-3 hover:bg-blue-50/40 transition-colors"
+            >
+              <div class="min-w-0 space-y-1">
+                <p class="text-xs font-mono font-bold text-gray-900">{{ sale.orderNo || "-" }}</p>
+                <p class="text-[11px] text-gray-500">{{ formatThaiDateTime(sale.dateTime) }}</p>
+                <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                  <span
+                    class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+                    :class="sale.type === 'COD' ? 'bg-amber-50 text-amber-700 border border-amber-200/60' : 'bg-indigo-50 text-indigo-700 border border-indigo-200/60'"
+                  >
+                    {{ sale.type === 'COD' ? '📦 COD' : '💳 โอนเงิน' }}
+                  </span>
+                  <span class="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-200/60">
+                    {{ sale.itemCount || 1 }} ตัว
+                  </span>
+                </div>
+              </div>
+              <p class="text-base font-black text-gray-900 shrink-0">
+                ฿{{ formatCurrency(sale.amount) }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Desktop Table (>= md) -->
+          <div class="hidden md:block overflow-x-auto">
           <table class="min-w-full divide-y divide-gray-200">
             <!-- Enhanced Table Header -->
             <thead class="bg-gray-100">
@@ -193,6 +245,7 @@
               </tr>
             </tbody>
           </table>
+          </div>
         </div>
 
         <!-- Enhanced Pagination -->
@@ -261,6 +314,8 @@ import { subDays, startOfMonth, startOfYear } from "date-fns";
 import { formatThaiDateTime } from "../utils/dateUtils.js";
 import { formatCurrency } from "../utils/formatUtils.js";
 import { ArrowLeft } from "lucide-vue-next";
+import { db } from "../firebase";
+import { doc, getDoc } from "firebase/firestore";
 import { getSalesByCustomerName } from "../services/salesService.js";
 
 // Components
@@ -277,6 +332,7 @@ const props = defineProps({
 // State
 const loading = ref(true);
 const loadError = ref("");
+const customerProfile = ref(null);
 const allCustomerSales = ref([]);
 const currentPage = ref(1);
 const pageSize = 10;
@@ -334,13 +390,17 @@ const fetchCustomerSales = async () => {
     // Vue Router already decodes route params; avoid double-decoding names with literal '%'
     const customerName = props.name || "";
 
-    const { items: allItems } = await getSalesByCustomerName(customerName, {
-      cutoffDate,
-      limitCount: 500,
-    });
+    const [{ items: allItems }, profileSnap] = await Promise.all([
+      getSalesByCustomerName(customerName, {
+        cutoffDate,
+        limitCount: 500,
+      }),
+      customerName ? getDoc(doc(db, "customers", customerName)).catch(() => null) : Promise.resolve(null),
+    ]);
 
     if (request !== fetchGeneration) return;
 
+    customerProfile.value = profileSnap && profileSnap.exists() ? profileSnap.data() : null;
     allCustomerSales.value = allItems || [];
     totalOrders.value = allCustomerSales.value.length;
     totalSpent.value = allCustomerSales.value.reduce(
