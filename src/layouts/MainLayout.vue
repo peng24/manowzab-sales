@@ -1,5 +1,5 @@
 <template>
-  <div class="flex h-screen bg-gray-50 font-sans">
+  <div class="flex h-screen bg-gray-50 font-sans print:block print:h-auto print:bg-white">
     <!-- Skip to main content link for keyboard / screen reader users -->
     <a
       href="#main-content"
@@ -12,7 +12,7 @@
     <!-- SIDEBAR (DESKTOP ONLY > 768px)         -->
     <!-- ========================================== -->
     <aside
-      class="hidden w-64 flex-col bg-slate-900 text-white md:flex transition-all duration-300"
+      class="hidden w-64 flex-col bg-slate-900 text-white md:flex transition-all duration-300 print:hidden"
     >
       <!-- App Logo/Name -->
       <div
@@ -97,6 +97,15 @@
           <component :is="User" class="mr-3 h-5 w-5" aria-hidden="true" />
           ข้อมูลลูกค้า
         </router-link>
+
+        <router-link
+          to="/lucky-draw"
+          class="flex items-center rounded-lg px-4 py-3 text-sm font-medium transition-colors hover:bg-slate-800 hover:text-white"
+          active-class="bg-blue-600 text-white shadow-md"
+        >
+          <component :is="Gift" class="mr-3 h-5 w-5" aria-hidden="true" />
+          จับฉลากลูกค้า
+        </router-link>
       </nav>
 
       <!-- Version & Last Updated Display (Desktop) -->
@@ -122,10 +131,10 @@
     <!-- ========================================== -->
     <!-- MAIN CONTENT AREA                          -->
     <!-- ========================================== -->
-    <div class="flex flex-1 flex-col h-full overflow-hidden relative">
+    <div class="flex flex-1 flex-col h-full overflow-hidden relative print:block print:h-auto print:overflow-visible">
       <!-- Header -->
       <header
-        class="flex h-16 items-center justify-between border-b bg-white px-4 shadow-sm md:px-6 z-10"
+        class="flex h-16 items-center justify-between border-b bg-white px-4 shadow-sm md:px-6 z-10 print:hidden"
       >
         <div class="flex items-center">
           <!-- Mobile Logo (Visible only on small screens) -->
@@ -170,7 +179,7 @@
       <main
         id="main-content"
         tabindex="-1"
-        class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 px-4 md:px-6 pt-2.5 md:pt-3 pb-24 md:pb-6 focus:outline-none"
+        class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 px-4 md:px-6 pt-2.5 md:pt-3 pb-24 md:pb-6 focus:outline-none print:overflow-visible print:bg-white print:p-0"
       >
         <router-view />
       </main>
@@ -180,7 +189,7 @@
     <!-- BOTTOM NAVIGATION (MOBILE ONLY < 768px)    -->
     <!-- ========================================== -->
     <nav
-      class="fixed bottom-0 left-0 right-0 z-40 flex min-h-16 w-full items-center justify-around border-t border-gray-200 bg-white shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] md:hidden pb-safe"
+      class="fixed bottom-0 left-0 right-0 z-40 flex min-h-16 w-full items-center justify-around border-t border-gray-200 bg-white shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] md:hidden pb-safe print:hidden"
       aria-label="เมนูหลักแถบล่าง"
     >
       <router-link
@@ -306,6 +315,18 @@
               </div>
               <span>ข้อมูลลูกค้า</span>
             </router-link>
+
+            <router-link
+              to="/lucky-draw"
+              @click="showMoreMenu = false"
+              class="flex items-center gap-3 rounded-2xl border border-gray-100 bg-gray-50 p-3.5 text-sm font-semibold text-gray-800 hover:bg-blue-50 hover:border-blue-200 transition-colors"
+              active-class="bg-blue-50 border-blue-300 text-blue-700"
+            >
+              <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100 text-orange-700 shrink-0">
+                <component :is="Gift" class="h-5 w-5" />
+              </div>
+              <span>จับฉลากลูกค้า</span>
+            </router-link>
           </div>
         </div>
       </div>
@@ -341,6 +362,7 @@ import {
   Receipt,
   TrendingUp,
   Calculator,
+  Gift,
   X,
 } from "lucide-vue-next";
 
@@ -351,7 +373,7 @@ const customerStore = useCustomerStore();
 const expenseStore = useExpenseStore();
 
 const showMoreMenu = ref(false);
-const moreMenuPaths = ["/import-cod", "/compare", "/tax", "/customers", "/customer"];
+const moreMenuPaths = ["/import-cod", "/compare", "/tax", "/customers", "/customer", "/lucky-draw"];
 const isMoreMenuActive = computed(() =>
   moreMenuPaths.some((p) => route.path.startsWith(p))
 );

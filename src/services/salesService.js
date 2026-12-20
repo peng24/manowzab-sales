@@ -16,6 +16,7 @@ import {
   writeBatch,
   serverTimestamp,
   runTransaction,
+  documentId,
 } from "firebase/firestore";
 import {
   startOfDay,
@@ -518,6 +519,54 @@ export async function batchUpdateSaleItemCounts(updates, onProgress = null) {
   }
 
   return processed;
+}
+
+/**
+ * Batch-fetch customer profile documents by sanitized names/IDs.
+ * Uses Firestore `where(documentId(), 'in', chunk)` in chunks of 30 with bounded concurrency.
+ *
+ * @param {Array<string>} names - List of customer names/IDs
+ * @returns {Promise<Map<string, Object>>} Map of sanitized customer ID -> customer profile
+ */
+export async function getCustomersByNames(names = []) {
+  return measureExecution(`salesService.getCustomersByNames(${names.length})`, async () => {
+    const validIds = [
+      ...new Set(
+        (names || [])
+          .map((n) => sanitizeCustomerId(n))
+          .filter((id) => id && id !== "." && id !== ".." && !id.includes("/"))
+      ),
+    ];
+
+    const resultMap = new Map();
+    if (validIds.length === 0) return resultMap;
+
+    const CHUNK_SIZE = 30;
+    const chunks = [];
+    for (let i = 0; i < validIds.length; i += CHUNK_SIZE) {
+      chunks.push(validIds.slice(i, i + CHUNK_SIZE));
+    }
+
+    const customersRef = collection(db, "customers");
+    const CONCURRENCY = 5;
+
+    for (let i = 0; i < chunks.length; i += CONCURRENCY) {
+      const wave = chunks.slice(i, i + CONCURRENCY);
+      const snapshots = await Promise.all(
+        wave.map((chunk) =>
+          getDocs(query(customersRef, where(documentId(), "in", chunk)))
+        )
+      );
+
+      for (const snap of snapshots) {
+        for (const d of snap.docs) {
+          resultMap.set(d.id, { id: d.id, ...d.data() });
+        }
+      }
+    }
+
+    return resultMap;
+  });
 }
 
 

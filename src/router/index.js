@@ -59,6 +59,11 @@ const routes = [
         name: "Tax",
         component: () => import("../views/TaxView.vue"),
       },
+      {
+        path: "lucky-draw",
+        name: "LuckyDraw",
+        component: () => import("../views/LuckyDrawView.vue"),
+      },
     ],
   },
   {
