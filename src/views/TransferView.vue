@@ -74,7 +74,7 @@
               @focus="showCustomerSuggestions = true"
               @input="filterCustomers"
               @keydown="handleCustomerKeydown"
-              placeholder="พิมพ์ชื่อลูกค้าเพื่อค้นหา หรือระบุลูกค้าใหม่"
+              placeholder="พิมพ์ชื่อเล่น, ชื่อจริงผู้รับ หรือเบอร์โทร เพื่อค้นหา"
               required
               class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm font-medium text-gray-900 shadow-2xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
               autocomplete="off"
@@ -95,11 +95,27 @@
               v-for="(customer, idx) in filteredCustomers"
               :key="customer.id"
               @mousedown.prevent="selectCustomer(customer.name)"
-              class="relative cursor-pointer select-none py-2.5 px-3.5 transition-colors flex items-center justify-between"
+              class="relative cursor-pointer select-none py-2.5 px-3.5 transition-colors flex items-center justify-between gap-2"
               :class="idx === activeSuggestionIdx ? 'bg-blue-50 text-blue-800 font-semibold' : 'text-gray-900 hover:bg-blue-50/70'"
             >
-              <span class="truncate">{{ customer.name }}</span>
-              <span v-if="customer.phoneNumber" class="ml-2 text-xs text-gray-400 shrink-0">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="truncate">{{ customer.name }}</span>
+                  <span
+                    v-if="customer.isBlacklisted"
+                    class="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700 shrink-0"
+                  >
+                    🚫 Blacklist
+                  </span>
+                </div>
+                <p
+                  v-if="customer._matchedVia || (customer.recipientName && customer.recipientName !== customer.name)"
+                  class="text-[11px] text-indigo-600 truncate"
+                >
+                  {{ customer._matchedVia || `ผู้รับ: ${customer.recipientName}` }}
+                </p>
+              </div>
+              <span v-if="customer.phoneNumber" class="ml-2 text-xs text-gray-400 font-mono shrink-0">
                 {{ customer.phoneNumber }}
               </span>
             </li>

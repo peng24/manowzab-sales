@@ -64,6 +64,11 @@ const routes = [
         name: "LuckyDraw",
         component: () => import("../views/LuckyDrawView.vue"),
       },
+      {
+        path: "customer-sync",
+        name: "CustomerSync",
+        component: () => import("../views/CustomerSyncView.vue"),
+      },
     ],
   },
   {

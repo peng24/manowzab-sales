@@ -12,6 +12,12 @@
         </p>
       </div>
       <div class="flex flex-wrap gap-2 w-full md:w-auto">
+        <router-link
+          to="/customer-sync"
+          class="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-4 py-2 font-bold text-white hover:from-indigo-700 hover:to-purple-700 transition-colors shadow-sm text-sm whitespace-nowrap"
+        >
+          <span>🍋 Sync จาก manowzab-v4</span>
+        </router-link>
         <button
           @click="openMergeModal()"
           class="flex items-center rounded-xl bg-gray-100 px-4 py-2 font-semibold text-gray-700 hover:bg-gray-200 border border-gray-300 transition-colors shadow-2xs text-sm cursor-pointer"
@@ -71,7 +77,7 @@
         <input
           type="text"
           v-model="searchQuery"
-          placeholder="ค้นหาชื่อลูกค้า (พิมพ์ชื่อขึ้นต้น)..."
+          placeholder="ค้นหาชื่อลูกค้า, ชื่อผู้รับ, ชื่อเดิม หรือเบอร์โทร..."
           class="block w-full rounded-xl border-gray-300 pl-10 pr-20 focus:border-blue-500 focus:ring-blue-500 text-sm"
         />
         <span
@@ -121,6 +127,15 @@
                 >
                   {{ customer.name }}
                 </router-link>
+                <div class="flex flex-wrap items-center gap-1 mt-0.5">
+                  <span v-if="customer.v4MasterKey" class="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">🍋 v4</span>
+                  <span v-if="customer.contactChannel" class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">{{ customer.contactChannel }}</span>
+                  <span v-if="customer.isBlacklisted" class="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">🚫 Blacklist</span>
+                  <span v-if="customer.isSpecialArea" class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">🏝️ พื้นที่พิเศษ</span>
+                </div>
+                <p v-if="customer.recipientName && customer.recipientName !== customer.name" class="text-[11px] text-gray-500 truncate">
+                  ผู้รับ: {{ customer.recipientName }}
+                </p>
                 <p class="text-xs text-gray-500 mt-0.5">
                   {{ customer.phoneNumber ? '📞 ' + customer.phoneNumber : 'ไม่มีเบอร์โทร' }}
                 </p>
@@ -214,15 +229,24 @@
                     {{ (customer.name || customer.id || "?").charAt(0).toUpperCase() }}
                   </div>
                   <div class="ml-4">
-                    <router-link
-                      :to="{
-                        name: 'CustomerDetail',
-                        params: { name: customer.name },
-                      }"
-                      class="text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline"
-                    >
-                      {{ customer.name }}
-                    </router-link>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <router-link
+                        :to="{
+                          name: 'CustomerDetail',
+                          params: { name: customer.name },
+                        }"
+                        class="text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline"
+                      >
+                        {{ customer.name }}
+                      </router-link>
+                      <span v-if="customer.v4MasterKey" class="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">🍋 v4</span>
+                      <span v-if="customer.contactChannel" class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">{{ customer.contactChannel }}</span>
+                      <span v-if="customer.isBlacklisted" :title="customer.blacklistReason || 'Blacklist'" class="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">🚫 Blacklist</span>
+                      <span v-if="customer.isSpecialArea" class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">🏝️ พื้นที่พิเศษ</span>
+                    </div>
+                    <div v-if="customer.recipientName && customer.recipientName !== customer.name" class="text-xs text-indigo-600">
+                      ผู้รับ: {{ customer.recipientName }}
+                    </div>
                     <div class="text-xs text-gray-400">
                       อัปเดต: {{ formatDate(customer.lastUpdate) }}
                     </div>

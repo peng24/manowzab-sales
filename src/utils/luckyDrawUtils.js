@@ -118,6 +118,10 @@ export function aggregateYearlyCustomers(sales = [], customerProfiles = new Map(
         phoneNumber: profilePhone || salePhone,
         address: String(profile?.address || "").trim(),
         note: String(profile?.note || "").trim(),
+        recipientName: String(profile?.recipientName || "").trim(),
+        contactChannel: String(profile?.contactChannel || "").trim(),
+        isBlacklisted: Boolean(profile?.isBlacklisted),
+        blacklistReason: String(profile?.blacklistReason || "").trim(),
         totalAmount: 0,
         orderCount: 0,
         totalItems: 0,
@@ -201,6 +205,7 @@ export function getTopSpenders(rankedCustomers = [], topCount = 10) {
 export function buildRaffleTickets(rankedCustomers = [], options = {}) {
   const {
     excludeTopCount = 0,
+    excludeBlacklisted = false,
     excludedNames = new Set(),
     phoneFilter = "all",
     sortBy = "name",
@@ -212,6 +217,7 @@ export function buildRaffleTickets(rankedCustomers = [], options = {}) {
 
   let list = rankedCustomers.filter((c, index) => {
     if (topExcludedCount > 0 && index < topExcludedCount) return false;
+    if (excludeBlacklisted && c.isBlacklisted) return false;
     if (excludedSet.has(c.name)) return false;
     if (phoneFilter === "hasPhone" && !c.phoneNumber) return false;
     if (phoneFilter === "noPhone" && c.phoneNumber) return false;

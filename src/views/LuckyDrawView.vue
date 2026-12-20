@@ -48,6 +48,14 @@
             </select>
           </div>
 
+          <router-link
+            to="/customer-sync"
+            class="flex items-center gap-1.5 rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition-colors"
+            title="ดึงเบอร์โทร ชื่อผู้รับ และแบล็กลิสต์จาก manowzab-v4"
+          >
+            <span>🍋 Sync เบอร์จาก v4</span>
+          </router-link>
+
           <button
             type="button"
             @click="loadData()"
@@ -407,6 +415,21 @@
                         >
                           {{ customer.name }}
                         </router-link>
+                        <div v-if="customer.contactChannel || customer.isBlacklisted" class="mt-0.5 flex items-center gap-1 flex-wrap">
+                          <span
+                            v-if="customer.contactChannel"
+                            class="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700"
+                          >
+                            {{ customer.contactChannel }}
+                          </span>
+                          <span
+                            v-if="customer.isBlacklisted"
+                            :title="customer.blacklistReason || 'ติดแบล็กลิสต์ใน v4'"
+                            class="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700"
+                          >
+                            🚫 Blacklist
+                          </span>
+                        </div>
                       </td>
                       <td class="px-5 py-3.5 whitespace-nowrap text-sm">
                         <div class="flex items-center gap-2">
@@ -623,6 +646,18 @@
                   />
                   <span v-else class="text-gray-400">({{ excludeTopCountInput }} อันดับแรก)</span>
                 </label>
+
+                <label
+                  v-if="blacklistedCount > 0"
+                  class="inline-flex items-center gap-1.5 cursor-pointer select-none text-red-700 font-bold"
+                >
+                  <input
+                    v-model="excludeBlacklisted"
+                    type="checkbox"
+                    class="rounded border-red-300 text-red-600 focus:ring-red-500"
+                  />
+                  <span>ไม่รวม Blacklist ({{ blacklistedCount }} คน)</span>
+                </label>
               </div>
 
               <!-- Search Preview & Excluded Reset -->
@@ -675,14 +710,22 @@
                 (สามารถกด <strong>"+ เพิ่มเบอร์"</strong> บนใบฉลากเพื่อเติมเบอร์ก่อนปริ้นได้ทันที)
               </span>
             </div>
-            <button
-              v-if="phoneFilter !== 'noPhone'"
-              type="button"
-              @click="phoneFilter = 'noPhone'"
-              class="rounded-lg bg-white border border-amber-300 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100 cursor-pointer"
-            >
-              กรองเฉพาะที่ไม่มีเบอร์
-            </button>
+            <div class="flex items-center gap-2">
+              <router-link
+                to="/customer-sync"
+                class="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-indigo-700"
+              >
+                🍋 Sync เบอร์จาก v4
+              </router-link>
+              <button
+                v-if="phoneFilter !== 'noPhone'"
+                type="button"
+                @click="phoneFilter = 'noPhone'"
+                class="rounded-lg bg-white border border-amber-300 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100 cursor-pointer"
+              >
+                กรองเฉพาะที่ไม่มีเบอร์
+              </button>
+            </div>
           </div>
 
           <!-- On-Screen A4 Ticket Preview -->
@@ -926,6 +969,7 @@ const showShopHeader = ref(true);
 const showTicketNumber = ref(true);
 const excludeTopFromTickets = ref(false);
 const excludeTopCountInput = ref(10);
+const excludeBlacklisted = ref(true);
 const excludedNames = ref(new Set());
 const ticketSearchQuery = ref("");
 const previewPage = ref(1);
@@ -961,11 +1005,16 @@ const currentLayout = computed(
   () => TICKET_LAYOUTS[selectedLayoutKey.value] || TICKET_LAYOUTS.standard
 );
 
+const blacklistedCount = computed(
+  () => rankedCustomers.value.filter((c) => c.isBlacklisted).length
+);
+
 const activeTickets = computed(() =>
   buildRaffleTickets(rankedCustomers.value, {
     excludeTopCount: excludeTopFromTickets.value
       ? Math.max(0, Number(excludeTopCountInput.value) || 0)
       : 0,
+    excludeBlacklisted: excludeBlacklisted.value,
     excludedNames: excludedNames.value,
     phoneFilter: phoneFilter.value,
     sortBy: ticketSortBy.value,

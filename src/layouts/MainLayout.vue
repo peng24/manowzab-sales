@@ -373,7 +373,7 @@ const customerStore = useCustomerStore();
 const expenseStore = useExpenseStore();
 
 const showMoreMenu = ref(false);
-const moreMenuPaths = ["/import-cod", "/compare", "/tax", "/customers", "/customer", "/lucky-draw"];
+const moreMenuPaths = ["/import-cod", "/compare", "/tax", "/customers", "/customer", "/lucky-draw", "/customer-sync"];
 const isMoreMenuActive = computed(() =>
   moreMenuPaths.some((p) => route.path.startsWith(p))
 );

@@ -162,6 +162,28 @@
       </div>
     </div>
 
+    <div
+      v-if="canonicalMappedCount > 0"
+      class="mb-4 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-900 flex flex-wrap items-center justify-between gap-2"
+    >
+      <div class="flex items-center gap-2">
+        <span>🍋</span>
+        <span>
+          พบ <b>{{ canonicalMappedCount }} รายการ</b> ที่ชื่อผู้รับ/เบอร์โทรตรงกับลูกค้าหลักที่ Sync จาก manowzab-v4
+          (ช่วยรวมชื่อจริงจาก COD เข้าชื่อลูกค้าหลักอัตโนมัติ ไม่ให้ชื่อแตกซ้ำ)
+        </span>
+      </div>
+      <label class="inline-flex items-center gap-1.5 font-bold cursor-pointer select-none">
+        <input
+          type="checkbox"
+          :checked="autoMapCanonicalNames"
+          @change="toggleAutoMapCanonical($event.target.checked)"
+          class="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+        />
+        <span>ใช้ชื่อลูกค้าหลักอัตโนมัติ</span>
+      </label>
+    </div>
+
     <!-- Preview Table -->
     <div
       v-if="previewItems.length > 0"
@@ -232,6 +254,12 @@
             <div class="min-w-0">
               <p class="text-xs font-mono font-bold text-gray-900 truncate">{{ item.orderNo || '-' }}</p>
               <p class="text-sm font-semibold text-gray-800 truncate">{{ item.customerName || '-' }}</p>
+              <p
+                v-if="item.matchedCanonicalName && item.rawCustomerName && item.customerName !== item.rawCustomerName"
+                class="text-[11px] font-semibold text-indigo-600 truncate"
+              >
+                🍋 จากชื่อในไฟล์: {{ item.rawCustomerName }} ({{ item.matchedReason }})
+              </p>
               <p class="text-[11px] text-gray-500">
                 {{ item.date && !isNaN(new Date(item.date).getTime()) ? formatDate(item.date) : 'วันที่ไม่ถูกต้อง' }}
               </p>
@@ -329,7 +357,13 @@
 
               <!-- Customer Name -->
               <td class="px-4 py-3 whitespace-nowrap text-xs text-gray-900 font-medium">
-                {{ item.customerName || '-' }}
+                <div>{{ item.customerName || '-' }}</div>
+                <div
+                  v-if="item.matchedCanonicalName && item.rawCustomerName && item.customerName !== item.rawCustomerName"
+                  class="mt-0.5 text-[11px] font-semibold text-indigo-600"
+                >
+                  🍋 ไฟล์: {{ item.rawCustomerName }} · {{ item.matchedReason }}
+                </div>
               </td>
 
               <!-- Phone / Address -->
@@ -367,13 +401,20 @@ import { format, parse } from "date-fns";
 import { formatThaiDateOptionalTime } from "../utils/dateUtils.js";
 import { formatCurrency, sanitizeCustomerId } from "../utils/formatUtils.js";
 import { useSalesStore } from "../stores/salesStore.js";
+import { useCustomerStore } from "../stores/customerStore.js";
+import { buildCustomerLookupIndex, matchCODRowToCustomer } from "../utils/customerSyncUtils.js";
 
 const router = useRouter();
 const salesStore = useSalesStore();
+const customerStore = useCustomerStore();
 
 const processing = ref(false);
 const importErrors = ref([]);
 const previewStatusFilter = ref("all");
+const autoMapCanonicalNames = ref(true);
+const canonicalMappedCount = computed(
+  () => previewItems.value.filter((i) => i.matchedCanonicalName && i.rawCustomerName !== i.matchedCanonicalName).length
+);
 const readyItems = computed(() => previewItems.value.filter(i => i.importStatus === "new"));
 const duplicateItemsCount = computed(() => previewItems.value.filter(i => i.importStatus === "duplicate").length);
 const blockedItemsCount = computed(() => previewItems.value.filter(i => ["invalid", "conflict"].includes(i.importStatus)).length);
@@ -635,7 +676,23 @@ const processFiles = async (files) => {
         });
       }
     }
-    previewItems.value = await previewCODSales(previewItems.value);
+    const customersList = await customerStore.ensureAllCustomersCache().catch(() => []);
+    const lookupIndex = buildCustomerLookupIndex(customersList);
+    const enrichedPreview = previewItems.value.map((item) => {
+      const rawName = item.rawCustomerName ?? item.customerName;
+      const match = matchCODRowToCustomer({ customerName: rawName, phoneNumber: item.phoneNumber }, lookupIndex);
+      const matchedCanonicalName = match.matched ? match.canonicalName : "";
+      const effectiveName =
+        autoMapCanonicalNames.value && matchedCanonicalName ? matchedCanonicalName : rawName;
+      return {
+        ...item,
+        rawCustomerName: rawName,
+        matchedCanonicalName,
+        matchedReason: match.matched ? match.reason : "",
+        customerName: effectiveName,
+      };
+    });
+    previewItems.value = await previewCODSales(enrichedPreview);
   } catch (error) {
     importErrors.value.push(error.message);
     console.error("Process error:", error);
@@ -646,6 +703,28 @@ const processFiles = async (files) => {
 };
 
 // --- SAVE TO FIREBASE ---
+const toggleAutoMapCanonical = async (checked) => {
+  autoMapCanonicalNames.value = Boolean(checked);
+  if (!previewItems.value.length || processing.value || isSaving.value) return;
+  processing.value = true;
+  try {
+    const remapped = previewItems.value.map((item) => {
+      const rawName = item.rawCustomerName ?? item.customerName;
+      const effectiveName =
+        autoMapCanonicalNames.value && item.matchedCanonicalName ? item.matchedCanonicalName : rawName;
+      return {
+        ...item,
+        customerName: effectiveName,
+      };
+    });
+    previewItems.value = await previewCODSales(remapped);
+  } catch (error) {
+    console.error("Error toggling canonical COD names:", error);
+  } finally {
+    processing.value = false;
+  }
+};
+
 const confirmImport = async () => {
   if (isSaving.value || processing.value || previewItems.value.length === 0 || importErrors.value.length) return;
   isSaving.value = true;
