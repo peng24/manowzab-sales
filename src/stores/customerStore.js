@@ -142,6 +142,14 @@ export const useCustomerStore = defineStore("customer", {
     },
 
     /**
+     * Invalidate the in-memory smart search cache (call after customer create/update/import).
+     */
+    invalidateSearchCache() {
+      this.allCustomersCache = null;
+      this.allCustomersCachedAt = 0;
+    },
+
+    /**
      * Clear the search results array
      */
     clearSearchResults() {

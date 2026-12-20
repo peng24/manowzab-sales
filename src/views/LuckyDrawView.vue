@@ -331,6 +331,21 @@
                         >
                           {{ customer.name }}
                         </router-link>
+                        <div v-if="customer.contactChannel || customer.isBlacklisted" class="mt-0.5 flex items-center gap-1 flex-wrap">
+                          <span
+                            v-if="customer.contactChannel"
+                            class="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700"
+                          >
+                            {{ customer.contactChannel }}
+                          </span>
+                          <span
+                            v-if="customer.isBlacklisted"
+                            :title="customer.blacklistReason || 'ติดแบล็กลิสต์ใน v4'"
+                            class="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700"
+                          >
+                            🚫 Blacklist
+                          </span>
+                        </div>
                         <div class="mt-0.5 flex items-center gap-2 text-xs text-gray-500">
                           <a
                             v-if="customer.phoneNumber"
@@ -816,13 +831,20 @@
                 </div>
 
                 <!-- Customer Name -->
-                <div class="my-1.5 px-1">
+                <div class="my-1.5 px-1 space-y-1">
                   <p
                     class="font-black text-gray-900 break-words leading-snug"
                     :class="currentLayout.key === 'large' ? 'text-lg' : 'text-base'"
                   >
                     {{ ticket.name }}
                   </p>
+                  <span
+                    v-if="ticket.isBlacklisted"
+                    :title="ticket.blacklistReason || 'ติดแบล็กลิสต์ใน v4'"
+                    class="inline-block rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700"
+                  >
+                    🚫 Blacklist
+                  </span>
                 </div>
 
                 <!-- Customer Phone -->
@@ -912,6 +934,7 @@ import {
   ChevronRight,
 } from "lucide-vue-next";
 import { getAllSales, getCustomersByNames, upsertCustomer } from "../services/salesService.js";
+import { useCustomerStore } from "../stores/customerStore.js";
 import { formatCurrency, escapeHtml } from "../utils/formatUtils.js";
 import { formatThaiShortDate } from "../utils/dateUtils.js";
 import {
@@ -925,6 +948,8 @@ import {
   formatPhoneDisplay,
   formatTopSpendersText,
 } from "../utils/luckyDrawUtils.js";
+
+const customerStore = useCustomerStore();
 
 // --- Year & Data State ---
 const currentYear = new Date().getFullYear();
@@ -1164,6 +1189,7 @@ const quickEditPhone = async (customer) => {
 
   try {
     await upsertCustomer({ name: customer.name, phoneNumber: cleaned });
+    customerStore.invalidateSearchCache();
     const nextMap = new Map(customerProfiles.value);
     const existing = nextMap.get(customer.name) || { id: customer.name, name: customer.name };
     nextMap.set(customer.name, { ...existing, phoneNumber: cleaned });

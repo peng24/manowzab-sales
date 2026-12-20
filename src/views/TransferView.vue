@@ -820,6 +820,7 @@ const saveTransfer = async () => {
     };
 
     await salesStore.createSale(payload);
+    customerStore.invalidateSearchCache();
     submissionId.value = crypto.randomUUID();
 
     // Reset Form (keep date & time for consecutive entries)

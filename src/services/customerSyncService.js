@@ -14,7 +14,7 @@ import {
 } from "firebase/firestore";
 import { mergeCustomers, upsertCustomer } from "./salesService.js";
 import { sanitizeCustomerId } from "../utils/formatUtils.js";
-import { buildCustomerSyncPatch } from "../utils/customerSyncUtils.js";
+import { buildCustomerSyncPatch, dedupeSyncOperations } from "../utils/customerSyncUtils.js";
 
 /**
  * Fetch all customer documents from SalesPilot Firestore.
@@ -68,10 +68,11 @@ export async function executeCustomerSyncPlan(
     errors: [],
   };
 
-  const total = operations.length;
+  const safeOperations = dedupeSyncOperations(operations);
+  const total = safeOperations.length;
   let completed = 0;
 
-  for (const op of operations) {
+  for (const op of safeOperations) {
     const targetName = sanitizeCustomerId(op.v4Master?.name || op.targetName);
     const sourceName = sanitizeCustomerId(op.spCustomer?.name || op.sourceName);
     const mode = op.mode || "fill_empty";
@@ -146,9 +147,21 @@ export async function executeCustomerSyncPlan(
           });
         }
       } else if (op.type === "create") {
-        const patch = buildCustomerSyncPatch(null, op.v4Master, "prefer_v4");
+        // Always read existing doc first so a create op can NEVER wipe aliases/phones on an already-present record
+        const targetRef = doc(db, "customers", targetName);
+        const existingSnap = await getDoc(targetRef);
+        const existingData = existingSnap.exists() ? existingSnap.data() : null;
+        const patch = buildCustomerSyncPatch(
+          existingData,
+          op.v4Master,
+          existingData ? "fill_empty" : "prefer_v4"
+        );
         await upsertCustomer({ ...patch, v4SyncedAt: serverTimestamp() });
-        result.createdCount++;
+        if (existingData) {
+          result.enrichedCount++;
+        } else {
+          result.createdCount++;
+        }
       } else {
         // Enrich existing customer doc
         const targetRef = doc(db, "customers", targetName);

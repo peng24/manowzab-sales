@@ -799,6 +799,7 @@ const confirmImport = async () => {
         progressEl.textContent = `Processing: ${completedCount} / ${totalItems}`;
       }
     });
+    customerStore.invalidateSearchCache();
 
     // Success & Redirect
     await Swal.fire({

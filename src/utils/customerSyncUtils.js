@@ -728,7 +728,6 @@ export function analyzeCustomerSync({
   const conflicts = [];
   const unmatchedSP = [];
   const alreadySynced = [];
-  const matchedV4Keys = new Set();
 
   for (const sp of spMap.values()) {
     // --- Priority 1: Already linked via v4MasterKey / v4YoutubeId or Exact Name Match ---
@@ -747,7 +746,6 @@ export function analyzeCustomerSync({
     }
 
     if (exactV4) {
-      matchedV4Keys.add(exactV4.v4Key);
       const isSameDocName = sp.name === exactV4.name;
       const phoneConflict = Boolean(
         sp.phoneDigits &&
@@ -843,7 +841,6 @@ export function analyzeCustomerSync({
             defaultResolution: "skip",
           });
         } else {
-          matchedV4Keys.add(targetV4.v4Key);
           readyMerge.push({
             id: `merge:${sp.name}`,
             category: "readyMerge",
@@ -896,7 +893,6 @@ export function analyzeCustomerSync({
 
           // If address also matches, strong merge; otherwise Needs Review so owner confirms!
           if (addrCheck.type === "exact" || addrCheck.type === "similar") {
-            matchedV4Keys.add(targetV4.v4Key);
             readyMerge.push({
               id: `merge:${sp.name}`,
               category: "readyMerge",
@@ -968,7 +964,6 @@ export function analyzeCustomerSync({
     }
 
     if (reviewCandidate) {
-      matchedV4Keys.add(reviewCandidate.v4Key);
       review.push({
         id: `review:${sp.name}`,
         category: "review",
@@ -996,7 +991,13 @@ export function analyzeCustomerSync({
   }
 
   // 4. Identify new customers present in manowzab-v4 but not yet in SalesPilot
-  // Skip any v4 master already matched as a target in readyEnrich / readyMerge / review / conflicts
+  // Compute matchedV4Keys once across EVERY matched bucket so no branch can ever leak duplicates into newFromV4
+  const matchedV4Keys = new Set();
+  for (const list of [readyEnrich, readyMerge, review, conflicts, alreadySynced]) {
+    for (const entry of list) {
+      if (entry.v4Master?.v4Key) matchedV4Keys.add(entry.v4Master.v4Key);
+    }
+  }
   const spNormSet = new Set(Array.from(spMap.values()).map((c) => c.normName));
   const newFromV4 = [];
   for (const v4 of v4Masters || []) {
@@ -1224,4 +1225,44 @@ export function searchCustomersSmart(customers = [], queryText = "", maxResults 
     ...s.customer,
     _matchedVia: s.matchedVia,
   }));
+}
+
+/**
+ * Deduplicate and safely order approved sync operations:
+ * 1. Always execute `merge` -> `enrich` -> `create`.
+ * 2. Suppress any `create` op whose targetName is already covered by a `merge` or `enrich` op
+ *    (prevents overwriting freshly merged aliases/phones).
+ * 3. Deduplicate repeated `create` ops for the same targetName.
+ */
+export function dedupeSyncOperations(operations = []) {
+  const merges = [];
+  const enriches = [];
+  const creates = [];
+  const handledTargets = new Set();
+  const seenCreateTargets = new Set();
+
+  for (const op of operations || []) {
+    if (!op) continue;
+    const targetName = sanitizeCustomerId(op.v4Master?.name || op.targetName);
+    if (!targetName) continue;
+
+    if (op.type === "merge") {
+      merges.push(op);
+      handledTargets.add(targetName);
+    } else if (op.type === "enrich") {
+      enriches.push(op);
+      handledTargets.add(targetName);
+    } else if (op.type === "create") {
+      creates.push({ op, targetName });
+    }
+  }
+
+  const safeCreates = [];
+  for (const { op, targetName } of creates) {
+    if (handledTargets.has(targetName) || seenCreateTargets.has(targetName)) continue;
+    seenCreateTargets.add(targetName);
+    safeCreates.push(op);
+  }
+
+  return [...merges, ...enriches, ...safeCreates];
 }

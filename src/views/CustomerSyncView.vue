@@ -379,26 +379,37 @@
               :key="item.id"
               class="flex items-start gap-3 rounded-xl border p-3 transition-all cursor-pointer"
               :class="
-                decisions[item.id]?.selected
+                isItemSelected(item.id)
                   ? 'border-blue-400 bg-blue-50/40'
-                  : 'border-gray-200 bg-white hover:bg-gray-50'
+                  : item.v4Master.ambiguousName
+                    ? 'border-amber-300 bg-amber-50/30'
+                    : 'border-gray-200 bg-white hover:bg-gray-50'
               "
             >
               <input
                 type="checkbox"
-                :checked="Boolean(decisions[item.id]?.selected)"
-                @change="toggleSelect(item.id, $event.target.checked)"
+                :checked="isItemSelected(item.id)"
+                @change="toggleSelect(item.id, $event.target.checked, 'prefer_v4')"
                 class="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
               <div class="min-w-0 flex-1 space-y-1">
                 <div class="flex items-center justify-between gap-1">
                   <span class="text-sm font-bold text-gray-900 truncate">{{ item.v4Master.name }}</span>
-                  <span
-                    v-if="item.v4Master.isBlacklisted"
-                    class="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700 shrink-0"
-                  >
-                    🚫 Blacklist
-                  </span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <span
+                      v-if="item.v4Master.ambiguousName"
+                      title="ชื่อนี้มีหลายบัญชี YouTube ใน manowzab-v4 โปรดตรวจสอบก่อนเลือก"
+                      class="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800"
+                    >
+                      ⚠️ ชื่อซ้ำใน v4
+                    </span>
+                    <span
+                      v-if="item.v4Master.isBlacklisted"
+                      class="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700"
+                    >
+                      🚫 Blacklist
+                    </span>
+                  </div>
                 </div>
                 <p v-if="item.v4Master.recipientName && item.v4Master.recipientName !== item.v4Master.name" class="text-[11px] text-gray-500 truncate">
                   ผู้รับ: {{ item.v4Master.recipientName }}
@@ -438,12 +449,12 @@
                 >
                   <input
                     type="checkbox"
-                    :checked="Boolean(decisions[item.id]?.selected)"
-                    @change="toggleSelect(item.id, $event.target.checked)"
+                    :checked="isItemSelected(item.id)"
+                    @change="toggleSelect(item.id, $event.target.checked, 'fill_empty')"
                     class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                   />
-                  <span class="text-xs font-black" :class="decisions[item.id]?.selected ? 'text-blue-700' : 'text-gray-600'">
-                    {{ decisions[item.id]?.selected ? "เลือก Sync รายการนี้" : "ยังไม่เลือก" }}
+                  <span class="text-xs font-black" :class="isItemSelected(item.id) ? 'text-blue-700' : 'text-gray-600'">
+                    {{ isItemSelected(item.id) ? "เลือก Sync รายการนี้" : "ยังไม่เลือก" }}
                   </span>
                 </label>
 
@@ -451,13 +462,25 @@
                 <div v-if="activeTab === 'conflicts'" class="flex items-center gap-1.5 flex-wrap">
                   <span class="text-xs font-black text-red-700">วิธีจัดการ:</span>
                   <select
-                    :value="decisions[item.id]?.resolution || 'skip'"
-                    @change="setConflictResolution(item.id, $event.target.value)"
+                    :value="decisions[item.id]?.mode || 'skip'"
+                    @change="setDecisionMode(item.id, $event.target.value)"
                     class="rounded-lg border border-red-300 bg-white px-2.5 py-1 text-xs font-bold text-gray-800 focus:border-red-500 focus:ring-red-500 cursor-pointer"
                   >
                     <option value="skip">⏭️ ข้ามไว้ก่อน (ไม่เปลี่ยนแปลง)</option>
-                    <option value="fill_empty">✅ เติมเฉพาะช่องที่ว่าง (ไม่ทับเบอร์/ที่อยู่เดิม)</option>
-                    <option value="prefer_v4">🔄 ใช้ข้อมูลจาก manowzab-v4 แทน</option>
+                    <option value="fill_empty">
+                      {{
+                        effectiveAction(item) === "merge"
+                          ? "🔀 รวมชื่อเข้า v4 + เติมเฉพาะช่องว่าง (ไม่ทับเดิม)"
+                          : "✅ เติมเฉพาะช่องที่ว่าง (ไม่ทับเบอร์/ที่อยู่เดิม)"
+                      }}
+                    </option>
+                    <option value="prefer_v4">
+                      {{
+                        effectiveAction(item) === "merge"
+                          ? "🔀 รวมชื่อเข้า v4 + ใช้ข้อมูลจาก v4 แทน"
+                          : "🔄 ใช้ข้อมูลจาก manowzab-v4 แทน"
+                      }}
+                    </option>
                   </select>
                 </div>
 
@@ -697,6 +720,34 @@
       </div>
     </div>
 
+    <!-- Recent Sync Audit Logs -->
+    <div
+      v-if="recentLogs.length > 0 && !analyzing"
+      class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm space-y-2.5"
+    >
+      <h3 class="text-xs font-black uppercase tracking-wider text-gray-500">
+        🕒 ประวัติการ Sync ล่าสุด
+      </h3>
+      <div class="divide-y divide-gray-100 text-xs">
+        <div
+          v-for="log in recentLogs"
+          :key="log.id"
+          class="py-2 flex flex-wrap items-center justify-between gap-2"
+        >
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-bold text-gray-700">{{ formatThaiDateTime(log.createdAt) }}</span>
+            <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">{{ log.source || "manowzab-v4" }}</span>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap text-[11px]">
+            <span class="text-emerald-700 font-bold">เติม {{ log.enrichedCount || 0 }}</span>
+            <span class="text-purple-700 font-bold">รวม {{ log.mergedCount || 0 }} คู่ ({{ log.totalSalesMoved || 0 }} บิล)</span>
+            <span class="text-blue-700 font-bold">ใหม่ {{ log.createdCount || 0 }}</span>
+            <span v-if="log.errorCount > 0" class="text-red-600 font-bold">พลาด {{ log.errorCount }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ========================================== -->
     <!-- STICKY BOTTOM CONFIRMATION BAR             -->
     <!-- ========================================== -->
@@ -787,8 +838,16 @@
               class="w-full p-3 text-left hover:bg-indigo-50 transition-colors cursor-pointer space-y-0.5"
             >
               <div class="flex items-center justify-between gap-2">
-                <span class="text-sm font-bold text-gray-900">{{ v4.name }}</span>
-                <span v-if="v4.primaryPhone" class="text-xs font-mono font-bold text-emerald-700">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-sm font-bold text-gray-900 truncate">{{ v4.name }}</span>
+                  <span
+                    v-if="v4.ambiguousName"
+                    class="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 shrink-0"
+                  >
+                    ⚠️ ชื่อซ้ำหลายบัญชี
+                  </span>
+                </div>
+                <span v-if="v4.primaryPhone" class="text-xs font-mono font-bold text-emerald-700 shrink-0">
                   📞 {{ v4.primaryPhone }}
                 </span>
               </div>
@@ -951,16 +1010,19 @@ import {
 import { getAllSales } from "../services/salesService.js";
 import {
   fetchAllSalesPilotCustomers,
+  fetchRecentSyncLogs,
   executeCustomerSyncPlan,
 } from "../services/customerSyncService.js";
 import { useSalesStore } from "../stores/salesStore.js";
 import { useCustomerStore } from "../stores/customerStore.js";
 import { formatCurrency } from "../utils/formatUtils.js";
+import { formatThaiDateTime } from "../utils/dateUtils.js";
 import {
   REASON_LABELS,
   buildV4MasterCustomers,
   analyzeCustomerSync,
   computeCustomerFieldDiffs,
+  dedupeSyncOperations,
 } from "../utils/customerSyncUtils.js";
 
 const salesStore = useSalesStore();
@@ -982,8 +1044,10 @@ const sourceLabel = ref("manowzab-v4");
 const v4Masters = ref([]);
 const analysis = ref(null);
 
-// decisions[item.id] = { selected: boolean, mode: 'fill_empty'|'prefer_v4', resolution: 'skip'|'fill_empty'|'prefer_v4', manualV4Key: string|null }
+// Unified per-item decision state:
+// decisions[item.id] = { mode: 'skip' | 'fill_empty' | 'prefer_v4', manualV4Key: string | null }
 const decisions = ref({});
+const recentLogs = ref([]);
 
 const activeTab = ref("readyEnrich");
 const tabSearch = ref("");
@@ -1038,22 +1102,22 @@ const handleV4Logout = async () => {
 const initDecisionsFromAnalysis = (result) => {
   const next = {};
   for (const item of result.readyEnrich) {
-    next[item.id] = { selected: true, mode: "fill_empty", resolution: "fill_empty", manualV4Key: null };
+    next[item.id] = { mode: "fill_empty", manualV4Key: null };
   }
   for (const item of result.readyMerge) {
-    next[item.id] = { selected: false, mode: "fill_empty", resolution: "skip", manualV4Key: null };
+    next[item.id] = { mode: "skip", manualV4Key: null };
   }
   for (const item of result.review) {
-    next[item.id] = { selected: false, mode: "fill_empty", resolution: "skip", manualV4Key: null };
+    next[item.id] = { mode: "skip", manualV4Key: null };
   }
   for (const item of result.conflicts) {
-    next[item.id] = { selected: false, mode: "fill_empty", resolution: "skip", manualV4Key: null };
+    next[item.id] = { mode: "skip", manualV4Key: null };
   }
   for (const item of result.newFromV4) {
-    next[item.id] = { selected: false, mode: "prefer_v4", resolution: "prefer_v4", manualV4Key: null };
+    next[item.id] = { mode: "skip", manualV4Key: null };
   }
   for (const item of result.unmatchedSP) {
-    next[item.id] = { selected: false, mode: "fill_empty", resolution: "skip", manualV4Key: null };
+    next[item.id] = { mode: "skip", manualV4Key: null };
   }
   decisions.value = next;
 
@@ -1163,16 +1227,16 @@ const effectiveReasons = (item) => {
   return item.reasons || [];
 };
 
+const isItemSelected = (id) => {
+  const mode = decisions.value[id]?.mode;
+  return Boolean(mode && mode !== "skip");
+};
+
 const effectiveDiffs = (item) => {
   const v4 = effectiveV4(item);
   if (!v4) return [];
-  const d = decisions.value[item.id];
-  const mode =
-    item.category === "conflicts"
-      ? d?.resolution === "prefer_v4"
-        ? "prefer_v4"
-        : "fill_empty"
-      : d?.mode || "fill_empty";
+  const rawMode = decisions.value[item.id]?.mode;
+  const mode = rawMode === "prefer_v4" ? "prefer_v4" : "fill_empty";
   return computeCustomerFieldDiffs(item.spCustomer, v4, mode);
 };
 
@@ -1180,13 +1244,7 @@ const effectiveDiffs = (item) => {
 const countSelectedIn = (items = []) => {
   let n = 0;
   for (const item of items) {
-    const d = decisions.value[item.id];
-    if (!d) continue;
-    if (item.category === "conflicts") {
-      if (d.resolution && d.resolution !== "skip") n++;
-    } else if (d.selected && effectiveV4(item)) {
-      n++;
-    }
+    if (isItemSelected(item.id) && effectiveV4(item)) n++;
   }
   return n;
 };
@@ -1298,7 +1356,7 @@ const visibleItems = computed(() => {
   return filteredCurrentItems.value.slice(start, start + itemsPerPage);
 });
 
-// --- Build Approved Operations List ---
+// --- Build Approved Operations List (Unified + Deduplicated) ---
 const approvedOperations = computed(() => {
   if (!analysis.value) return [];
   const allItems = [
@@ -1313,33 +1371,20 @@ const approvedOperations = computed(() => {
   const ops = [];
   for (const item of allItems) {
     const d = decisions.value[item.id];
-    if (!d) continue;
+    if (!d || !d.mode || d.mode === "skip") continue;
     const v4 = effectiveV4(item);
     if (!v4) continue;
 
-    if (item.category === "conflicts") {
-      if (!d.resolution || d.resolution === "skip") continue;
-      ops.push({
-        type: effectiveAction(item),
-        sourceName: item.spCustomer?.name || "",
-        targetName: v4.name,
-        spCustomer: item.spCustomer,
-        v4Master: v4,
-        mode: d.resolution === "prefer_v4" ? "prefer_v4" : "fill_empty",
-      });
-    } else {
-      if (!d.selected) continue;
-      ops.push({
-        type: effectiveAction(item),
-        sourceName: item.spCustomer?.name || "",
-        targetName: v4.name,
-        spCustomer: item.spCustomer,
-        v4Master: v4,
-        mode: d.mode || "fill_empty",
-      });
-    }
+    ops.push({
+      type: effectiveAction(item),
+      sourceName: item.spCustomer?.name || "",
+      targetName: v4.name,
+      spCustomer: item.spCustomer,
+      v4Master: v4,
+      mode: d.mode === "prefer_v4" ? "prefer_v4" : "fill_empty",
+    });
   }
-  return ops;
+  return dedupeSyncOperations(ops);
 });
 
 const selectedBreakdown = computed(() => {
@@ -1357,28 +1402,32 @@ const selectedBreakdown = computed(() => {
 const totalSelectedCount = computed(() => approvedOperations.value.length);
 
 // --- Selection & Manual Pairing Actions ---
-const toggleSelect = (id, checked) => {
-  const prev = decisions.value[id] || { selected: false, mode: "fill_empty", resolution: "skip", manualV4Key: null };
+const toggleSelect = (id, checked, checkedMode = "fill_empty") => {
+  const prev = decisions.value[id] || { mode: "skip", manualV4Key: null };
   decisions.value = {
     ...decisions.value,
-    [id]: { ...prev, selected: Boolean(checked) },
+    [id]: { ...prev, mode: checked ? checkedMode : "skip" },
   };
 };
 
-const setConflictResolution = (id, resolution) => {
-  const prev = decisions.value[id] || { selected: false, mode: "fill_empty", resolution: "skip", manualV4Key: null };
+const setDecisionMode = (id, mode) => {
+  const prev = decisions.value[id] || { mode: "skip", manualV4Key: null };
   decisions.value = {
     ...decisions.value,
-    [id]: { ...prev, resolution, selected: resolution !== "skip" },
+    [id]: { ...prev, mode: mode || "skip" },
   };
 };
 
 const selectAllInActiveTab = (checked) => {
   const next = { ...decisions.value };
+  const targetMode = activeTab.value === "newFromV4" ? "prefer_v4" : "fill_empty";
   for (const item of filteredCurrentItems.value) {
-    if (!effectiveV4(item)) continue;
-    const prev = next[item.id] || { selected: false, mode: "fill_empty", resolution: "skip", manualV4Key: null };
-    next[item.id] = { ...prev, selected: checked };
+    const v4 = effectiveV4(item);
+    if (!v4) continue;
+    // Never bulk-select ambiguous multi-account v4 entries in newFromV4
+    if (checked && activeTab.value === "newFromV4" && v4.ambiguousName) continue;
+    const prev = next[item.id] || { mode: "skip", manualV4Key: null };
+    next[item.id] = { ...prev, mode: checked ? targetMode : "skip" };
   }
   decisions.value = next;
 };
@@ -1406,14 +1455,13 @@ const manualPickerCandidates = computed(() => {
 const applyManualPair = (v4) => {
   const item = manualPickerItem.value;
   if (!item) return;
-  const prev = decisions.value[item.id] || { selected: false, mode: "fill_empty", resolution: "skip", manualV4Key: null };
+  const prev = decisions.value[item.id] || { mode: "skip", manualV4Key: null };
   decisions.value = {
     ...decisions.value,
     [item.id]: {
       ...prev,
       manualV4Key: v4.v4Key,
-      selected: true,
-      resolution: item.category === "conflicts" ? "fill_empty" : prev.resolution,
+      mode: prev.mode && prev.mode !== "skip" ? prev.mode : "fill_empty",
     },
   };
   manualPickerItem.value = null;
@@ -1424,7 +1472,7 @@ const clearManualPair = (id) => {
   if (!prev) return;
   decisions.value = {
     ...decisions.value,
-    [id]: { ...prev, manualV4Key: null, selected: false },
+    [id]: { mode: "skip", manualV4Key: null },
   };
 };
 
@@ -1448,9 +1496,12 @@ const executeApprovedSync = async () => {
     showConfirmModal.value = false;
     analysis.value = null;
 
-    // Refresh SalesPilot stores so other pages see fresh data immediately
+    // Refresh SalesPilot stores & audit logs so other pages see fresh data immediately
     salesStore.invalidateCache();
     customerStore.fetchCustomers(true);
+    fetchRecentSyncLogs(6).then((logs) => {
+      recentLogs.value = logs;
+    });
 
     Swal.fire({
       toast: true,
@@ -1473,13 +1524,13 @@ const executeApprovedSync = async () => {
 
 // --- Visual Helpers ---
 const cardBorderClass = (item) => {
-  const d = decisions.value[item.id];
+  const selected = isItemSelected(item.id);
   if (item.category === "conflicts") {
-    return d?.resolution && d.resolution !== "skip"
+    return selected
       ? "border-amber-400 bg-amber-50/20"
       : "border-red-200 bg-red-50/15";
   }
-  if (d?.selected && effectiveV4(item)) {
+  if (selected && effectiveV4(item)) {
     return effectiveAction(item) === "merge"
       ? "border-purple-400 bg-purple-50/20 shadow-xs"
       : "border-emerald-400 bg-emerald-50/20 shadow-xs";
@@ -1509,6 +1560,9 @@ watch([activeTab, tabSearch], () => {
 onMounted(() => {
   unsubV4Auth = subscribeV4Auth((state) => {
     v4Auth.value = state;
+  });
+  fetchRecentSyncLogs(6).then((logs) => {
+    recentLogs.value = logs;
   });
 });
 

@@ -345,7 +345,8 @@ export async function batchImportCODSales(salesItems, onProgress = null) {
           if (check.importStatus !== "duplicate") throw new Error("รายการ COD เปลี่ยนระหว่างบันทึก กรุณาตรวจประวัติ");
           return false;
         }
-        if (customerRef) assertCustomerAvailable(await tx.get(customerRef));
+        const customerSnap = customerRef ? await tx.get(customerRef) : null;
+        if (customerSnap) assertCustomerAvailable(customerSnap);
         tx.set(saleRef, {
           type: "COD", orderNo: normalized.orderNo, trackingNo: item.trackingNo || "", carrier: normalized.carrier,
           customerName: normalized.customerName, amount: normalized.amount,
@@ -354,9 +355,17 @@ export async function batchImportCODSales(salesItems, onProgress = null) {
           itemCount: Math.max(1, Math.floor(Number(item.itemCount) || 1)), isItemCountSet: Boolean(item.isItemCountSet),
         });
         if (customerRef) {
+          const existingCustomer = customerSnap && customerSnap.exists() ? customerSnap.data() : {};
           const profile = { name: normalized.customerName, lastUpdate: serverTimestamp() };
-          if (item.phoneNumber) profile.phoneNumber = item.phoneNumber;
-          if (item.address) profile.address = item.address;
+          const incomingPhone = String(item.phoneNumber || "").trim();
+          const incomingAddress = String(item.address || "").trim();
+          // Preserve existing synced/verified contact info and never write masked phones (e.g. 081****678)
+          if (!existingCustomer.phoneNumber && incomingPhone && !incomingPhone.includes("*")) {
+            profile.phoneNumber = incomingPhone;
+          }
+          if (!existingCustomer.address && incomingAddress) {
+            profile.address = incomingAddress;
+          }
           tx.set(customerRef, profile, { merge: true });
         }
         return true;

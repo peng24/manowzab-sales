@@ -11,8 +11,10 @@ import {
   buildCustomerLookupIndex,
   matchCODRowToCustomer,
   searchCustomersSmart,
+  dedupeSyncOperations,
 } from "../src/utils/customerSyncUtils.js";
 import { aggregateYearlyCustomers, buildRaffleTickets } from "../src/utils/luckyDrawUtils.js";
+import { loadProduction, memoryFirestore } from "./helpers.js";
 
 test("phone normalization and Thai honorific stripping handle edge cases cleanly", () => {
   assert.equal(normalizePhoneDigits("+66 81-234-5678"), "0812345678");
@@ -229,4 +231,95 @@ test("LuckyDraw excludeBlacklisted filters out blacklisted buyers cleanly", () =
   assert.equal(buildRaffleTickets(customers, { excludeBlacklisted: false }).length, 2);
   const filtered = buildRaffleTickets(customers, { excludeBlacklisted: true });
   assert.deepEqual(filtered.map((t) => t.name), ["ลูกค้าดี"]);
+});
+
+test("dedupeSyncOperations orders merge->enrich->create and drops create when target is merged", () => {
+  const v4 = { name: "พี่กุ้ง" };
+  const v4New = { name: "ลูกค้าใหม่" };
+  const ops = [
+    { type: "create", targetName: "พี่กุ้ง", v4Master: v4 },
+    { type: "create", targetName: "ลูกค้าใหม่", v4Master: v4New },
+    { type: "create", targetName: "ลูกค้าใหม่", v4Master: v4New }, // duplicate create
+    { type: "enrich", targetName: "สมชาย", v4Master: { name: "สมชาย" } },
+    { type: "merge", sourceName: "กนกวรรณ ใจดี", targetName: "พี่กุ้ง", v4Master: v4 },
+  ];
+  const ordered = dedupeSyncOperations(ops);
+  assert.deepEqual(
+    ordered.map((o) => `${o.type}:${o.targetName}`),
+    ["merge:พี่กุ้ง", "enrich:สมชาย", "create:ลูกค้าใหม่"]
+  );
+});
+
+test("analyzeCustomerSync never leaks Priority 2/3 conflict or review targets into newFromV4", () => {
+  const v4Masters = buildV4MasterCustomers({
+    addressBook: {
+      พี่ส้ม: {
+        name: "พี่ส้ม",
+        recipientName: "ส้มโอ หวานมาก",
+        phone: "0851112222",
+        address: "10 ถ.ลาดพร้าว กทม. 10230",
+      },
+      พี่มะนาว: {
+        name: "พี่มะนาว",
+        recipientName: "มะนาว สดใส",
+        phone: "0862223333",
+        address: "55 ถ.มิตรภาพ ขอนแก่น 40000",
+      },
+    },
+  });
+
+  const salesPilotCustomers = [
+    // Priority 3 review: recipientName matches พี่ส้ม, no address/phone confirmation
+    { id: "ส้มโอ หวานมาก", name: "ส้มโอ หวานมาก", phoneNumber: "", address: "" },
+    // Priority 2 conflict: phone matches พี่มะนาว, but address conflicts (different postal code)
+    {
+      id: "มะนาว ขอนแก่น",
+      name: "มะนาว ขอนแก่น",
+      phoneNumber: "086-222-3333",
+      address: "99 ต.ช้างเผือก อ.เมือง เชียงใหม่ 50300",
+    },
+  ];
+
+  const result = analyzeCustomerSync({ v4Masters, salesPilotCustomers, salesList: [] });
+  assert.deepEqual(result.review.map((r) => r.v4Master.name), ["พี่ส้ม"]);
+  assert.deepEqual(result.conflicts.map((c) => c.v4Master.name), ["พี่มะนาว"]);
+  assert.deepEqual(result.newFromV4, []);
+});
+
+test("batchImportCODSales preserves existing synced phone/address and ignores masked COD phones", async () => {
+  const db = memoryFirestore({
+    "customers/พี่กุ้ง": {
+      name: "พี่กุ้ง",
+      phoneNumber: "081-234-5678",
+      address: "ที่อยู่หลักจาก manowzab-v4",
+    },
+  });
+  const api = loadProduction("src/services/salesService.js", ["batchImportCODSales"], db.dependencies);
+
+  await api.batchImportCODSales([
+    {
+      orderNo: "TH9001",
+      customerName: "พี่กุ้ง",
+      amount: 650,
+      date: "2026-06-10T10:00:00+07:00",
+      phoneNumber: "081****678",
+      address: "ที่อยู่ย่อจากขนส่ง",
+    },
+    {
+      orderNo: "TH9002",
+      customerName: "ลูกค้าใหม่COD",
+      amount: 450,
+      date: "2026-06-10T10:00:00+07:00",
+      phoneNumber: "089****999",
+      address: "123 ถ.ใหม่",
+    },
+  ]);
+
+  // Existing synced customer keeps clean v4 phone & address
+  assert.equal(db.records.get("customers/พี่กุ้ง").phoneNumber, "081-234-5678");
+  assert.equal(db.records.get("customers/พี่กุ้ง").address, "ที่อยู่หลักจาก manowzab-v4");
+
+  // New customer never stores masked phone containing '*'
+  assert.equal(db.records.get("customers/ลูกค้าใหม่COD").phoneNumber, undefined);
+  assert.equal(db.records.get("customers/ลูกค้าใหม่COD").address, "123 ถ.ใหม่");
 });
