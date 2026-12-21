@@ -875,8 +875,55 @@
           </div>
         </div>
 
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
+          <div class="flex items-center gap-2.5 text-xs">
+            <span
+              class="h-2.5 w-2.5 rounded-full shrink-0"
+              :class="
+                v4AutoSyncState.syncing
+                  ? 'bg-blue-500 animate-pulse'
+                  : v4AutoSyncState.enabled && v4Auth.authenticated
+                    ? 'bg-emerald-500'
+                    : 'bg-gray-400'
+              "
+            ></span>
+            <div>
+              <span class="font-bold text-emerald-950">Auto-Sync อัตโนมัติขึ้น manowzab-v4</span>
+              <span class="text-emerald-800 ml-1.5">
+                {{
+                  v4AutoSyncState.syncing
+                    ? "กำลังซิงค์ยอดซื้อล่าสุด..."
+                    : v4AutoSyncState.lastSyncAt
+                      ? `ซิงค์อัตโนมัติล่าสุด ${formatThaiDateTime(new Date(v4AutoSyncState.lastSyncAt))} (อัปเดต ${v4AutoSyncState.lastUpdatedCount} คน)`
+                      : "ซิงค์ให้อัตโนมัติทันทีหลังบันทึก/แก้/ลบ/นำเข้ายอดขาย"
+                }}
+              </span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-900 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                :checked="v4AutoSyncState.enabled"
+                @change="setV4AutoSyncEnabled($event.target.checked)"
+                class="rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500"
+              />
+              <span>เปิด Auto-Sync</span>
+            </label>
+            <button
+              v-if="v4Auth.authenticated"
+              type="button"
+              @click="handleAutoSyncQuickRun"
+              :disabled="v4AutoSyncState.syncing"
+              class="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
+            >
+              {{ v4AutoSyncState.syncing ? "กำลังซิงค์..." : "ซิงค์ทันที" }}
+            </button>
+          </div>
+        </div>
+
         <p v-if="!v4Auth.authenticated" class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-900">
-          ⚠️ ต้องเชื่อมต่อบัญชีแอดมิน manowzab-v4 ด้านบนก่อนจึงจะกดส่งข้อมูลขึ้น RTDB ได้
+          ⚠️ ต้องเชื่อมต่อบัญชีแอดมิน manowzab-v4 ด้านบนก่อนจึงจะเปิด Auto-Sync และส่งข้อมูลขึ้น RTDB ได้
         </p>
 
         <div v-if="!phase3StatsPlan?.updates?.length" class="py-10 text-center text-sm text-gray-500">
@@ -1420,6 +1467,11 @@ import {
   buildReverseEnrichPlan,
   buildCodItemCountSuggestions,
 } from "../utils/phase3SyncUtils.js";
+import {
+  v4AutoSyncState,
+  setV4AutoSyncEnabled,
+  triggerV4AutoSyncNow,
+} from "../services/v4AutoSyncService.js";
 
 const salesStore = useSalesStore();
 const customerStore = useCustomerStore();
@@ -2006,6 +2058,10 @@ const toggleAllReverseEnrich = (checked) => {
   const next = {};
   for (const u of phase3ReverseEnrich.value) next[u.id] = checked;
   phase3ReverseSelected.value = next;
+};
+
+const handleAutoSyncQuickRun = async () => {
+  await triggerV4AutoSyncNow("sync_view_quick");
 };
 
 const handlePushVipStats = async () => {

@@ -136,6 +136,18 @@ export async function fetchV4MasterSnapshot() {
   };
 }
 
+/**
+ * Lightweight read of ONLY `address_book` from manowzab-v4 RTDB for background Auto-Sync.
+ */
+export async function fetchV4AddressBook() {
+  const { auth, db } = ensureV4Instances();
+  if (!auth.currentUser) {
+    throw new Error("กรุณาเข้าสู่ระบบบัญชีแอดมิน manowzab-v4 ก่อนดึงข้อมูล");
+  }
+  const snap = await get(dbRef(db, "address_book"));
+  return snap.val() || {};
+}
+
 const UNSAFE_RTDB_KEY_REGEX = /[\x00-\x1F\x7F.#$[\]/]/;
 
 function assertSafeRtdbKey(key) {

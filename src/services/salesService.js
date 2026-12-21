@@ -33,6 +33,7 @@ import { toDate, toFirestoreTimestamp } from "../utils/dateUtils.js";
 import { normalizeCOD, classifyCOD } from "../utils/codUtils.js";
 import { sanitizeCustomerId } from "../utils/formatUtils.js";
 import { measureExecution } from "../utils/perfTracker.js";
+import { emitSalesMutated } from "../utils/v4AutoSyncUtils.js";
 
 /**
  * Get sales for a specific customer with optional date filtering and server-side pagination
@@ -212,7 +213,7 @@ export async function createSale(saleData) {
   const timestamp = validateSale(data);
   const customerName = sanitizeCustomerId(data.customerName);
   const saleRef = doc(db, "sales", `TRF_${requestId}`);
-  return runTransaction(db, async tx => {
+  const result = await runTransaction(db, async tx => {
     const existing = await tx.get(saleRef);
     if (existing.exists()) {
       const old = existing.data();
@@ -229,11 +230,13 @@ export async function createSale(saleData) {
     if (customerRef) tx.set(customerRef, { name: customerName, lastUpdate: serverTimestamp() }, { merge: true });
     return { ...payload, id: saleRef.id };
   });
+  emitSalesMutated("create_sale");
+  return result;
 }
 
 export async function updateSale(id, data) {
   const saleRef = doc(db, "sales", id);
-  return runTransaction(db, async tx => {
+  const result = await runTransaction(db, async tx => {
     const previous = await tx.get(saleRef);
     if (!previous.exists()) throw new Error("ไม่พบรายการขาย");
     const combined = { ...previous.data(), ...data };
@@ -244,6 +247,8 @@ export async function updateSale(id, data) {
     tx.update(saleRef, { ...data, customerName: name, dateTime: timestamp, date: timestamp, amount: Number(combined.amount), updatedAt: serverTimestamp() });
     if (name) tx.set(doc(db, "customers", name), { name, lastUpdate: serverTimestamp() }, { merge: true });
   });
+  emitSalesMutated("update_sale");
+  return result;
 }
 
 /**
@@ -255,6 +260,7 @@ export async function deleteSale(id) {
   try {
     const saleDoc = doc(db, "sales", id);
     await deleteDoc(saleDoc);
+    emitSalesMutated("delete_sale");
   } catch (error) {
     console.error("Error deleting sale:", error);
     throw error;
@@ -373,6 +379,7 @@ export async function batchImportCODSales(salesItems, onProgress = null) {
       if (added) inserted++; else skipped++;
       completed++; onProgress?.(completed, preview.length);
     }
+    if (inserted > 0) emitSalesMutated("import_cod");
     return { inserted, skipped };
   } catch (error) {
     throw new Error(`บันทึกใหม่แล้ว ${inserted} รายการ ข้าม ${skipped} รายการ: ${error.message} สามารถลองนำเข้าใหม่ได้ ระบบตรวจซ้ำก่อนบันทึก`);
@@ -486,6 +493,7 @@ export async function mergeCustomers(sourceName, targetName) {
       tx.update(targetRef, { ...targetPatch, isMerging: false, mergeOwner: null, mergeSource: null, mergeTarget: null, mergeLeaseUntil: 0, lastUpdate: serverTimestamp() });
       tx.delete(sourceRef);
     });
+    if (salesCount > 0) emitSalesMutated("merge_customers");
     return { salesCount };
   } catch (error) {
     await runTransaction(db, async tx => {

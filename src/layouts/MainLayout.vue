@@ -154,8 +154,59 @@
           </h2>
         </div>
 
-        <!-- Right Side: Date / Profile / Logout (Mobile) -->
-        <div class="flex items-center gap-3">
+        <!-- Right Side: Auto-Sync v4 Chip / Date / Logout (Mobile) -->
+        <div class="flex items-center gap-2 md:gap-3">
+          <button
+            v-if="v4AutoSyncState.configured && v4AutoSyncState.v4Authenticated"
+            type="button"
+            @click="handleQuickV4Sync"
+            :disabled="v4AutoSyncState.syncing"
+            :title="v4SyncTooltip"
+            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-70"
+            :class="
+              v4AutoSyncState.syncing
+                ? 'border-blue-200 bg-blue-50 text-blue-700'
+                : v4AutoSyncState.lastError
+                  ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                  : v4AutoSyncState.enabled
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                    : 'border-gray-200 bg-gray-100 text-gray-500 hover:bg-gray-200'
+            "
+          >
+            <span
+              class="h-2 w-2 rounded-full shrink-0"
+              :class="
+                v4AutoSyncState.syncing
+                  ? 'bg-blue-500 animate-pulse'
+                  : v4AutoSyncState.lastError
+                    ? 'bg-amber-500'
+                    : v4AutoSyncState.enabled
+                      ? 'bg-emerald-500'
+                      : 'bg-gray-400'
+              "
+            ></span>
+            <span class="hidden sm:inline">
+              {{
+                v4AutoSyncState.syncing
+                  ? 'ซิงค์ v4...'
+                  : v4AutoSyncState.enabled
+                    ? 'Auto-Sync v4'
+                    : 'Auto-Sync ปิด'
+              }}
+            </span>
+            <span class="sm:hidden">{{ v4AutoSyncState.syncing ? 'ซิงค์...' : 'v4' }}</span>
+          </button>
+          <router-link
+            v-else-if="v4AutoSyncState.configured"
+            to="/customer-sync"
+            title="เข้าสู่ระบบบัญชีแอดมิน manowzab-v4 ครั้งเดียวเพื่อเปิด Auto-Sync ยอดซื้ออัตโนมัติ"
+            class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
+          >
+            <span>🔗</span>
+            <span class="hidden sm:inline">เชื่อม Auto-Sync v4</span>
+            <span class="sm:hidden">เชื่อม v4</span>
+          </router-link>
+
           <div class="hidden md:flex flex-col items-end">
             <span class="text-sm font-semibold text-gray-700">
               📅 {{ todayThaiDate }}
@@ -342,13 +393,18 @@
 </style>
 
 <script setup>
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { signOut } from "firebase/auth";
 import { auth } from "../firebase";
 import { useSalesStore } from "../stores/salesStore.js";
 import { useCustomerStore } from "../stores/customerStore.js";
 import { useExpenseStore } from "../stores/expenseStore.js";
+import {
+  v4AutoSyncState,
+  initV4AutoSync,
+  triggerV4AutoSyncNow,
+} from "../services/v4AutoSyncService.js";
 import { formatThaiDate, formatThaiDateTime } from "../utils/dateUtils.js";
 import Swal from "sweetalert2";
 import {
@@ -386,6 +442,27 @@ watch(
 );
 
 const todayThaiDate = computed(() => formatThaiDate(new Date()));
+
+onMounted(() => {
+  initV4AutoSync();
+});
+
+const v4SyncTooltip = computed(() => {
+  if (v4AutoSyncState.syncing) return "กำลังซิงค์ยอดซื้อจริงขึ้น manowzab-v4 อัตโนมัติ...";
+  if (v4AutoSyncState.lastError) return `ซิงค์ล่าสุดไม่สำเร็จ: ${v4AutoSyncState.lastError} (คลิกเพื่อลองใหม่)`;
+  const lastText = v4AutoSyncState.lastSyncAt
+    ? formatThaiDateTime(new Date(v4AutoSyncState.lastSyncAt))
+    : "ยังไม่เคยซิงค์";
+  const countText =
+    v4AutoSyncState.lastUpdatedCount > 0
+      ? ` • อัปเดต ${v4AutoSyncState.lastUpdatedCount} คน`
+      : " • ข้อมูลตรงกันแล้ว";
+  return `Auto-Sync ยอดซื้อจริงขึ้น manowzab-v4 (${v4AutoSyncState.enabled ? "เปิดอยู่" : "ปิดอยู่"}) • ล่าสุด: ${lastText}${countText} — คลิกเพื่อซิงค์ทันที`;
+});
+
+const handleQuickV4Sync = async () => {
+  await triggerV4AutoSyncNow("header_click");
+};
 
 // Access global version and build time constants
 const appVersion = computed(() => {

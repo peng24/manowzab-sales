@@ -141,6 +141,7 @@ export function buildV4SalesStatsPlan({
   const updates = [];
   let alreadyUpToDateCount = 0;
   let unmatchedCount = 0;
+  const matchedBookKeys = new Set();
 
   for (const stat of rankedStats) {
     const match = bookByNorm.get(stat.normName);
@@ -148,6 +149,7 @@ export function buildV4SalesStatsPlan({
       unmatchedCount++;
       continue;
     }
+    matchedBookKeys.add(match.bookKey);
 
     const nextPayload = {
       totalSpent: Math.round(stat.totalSpent),
@@ -183,6 +185,34 @@ export function buildV4SalesStatsPlan({
       customerName: match.book.name || stat.name,
       prevStats: prev,
       nextStats: nextPayload,
+      defaultSelected: true,
+    });
+  }
+
+  // Also reset stale salesStats when a customer's bills were deleted or merged away
+  for (const { bookKey, book } of bookByNorm.values()) {
+    if (matchedBookKeys.has(bookKey)) continue;
+    const prev = book.salesStats || null;
+    if (!prev || (Number(prev.totalSpent) <= 0 && Number(prev.orderCount) <= 0 && !prev.vipTier)) {
+      continue;
+    }
+    updates.push({
+      id: `v4stats:${bookKey}`,
+      bookKey,
+      customerName: book.name || bookKey,
+      prevStats: prev,
+      nextStats: {
+        totalSpent: 0,
+        yearSpent: 0,
+        year: Number(currentYear),
+        orderCount: 0,
+        yearOrderCount: 0,
+        codCount: 0,
+        transferCount: 0,
+        spendRank: 0,
+        vipTier: "",
+        lastPurchaseAt: 0,
+      },
       defaultSelected: true,
     });
   }

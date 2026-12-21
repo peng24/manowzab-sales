@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { sanitizeCustomerId } from "../src/utils/formatUtils.js";
 import { normalizeCOD, classifyCOD } from "../src/utils/codUtils.js";
+import { emitSalesMutated } from "../src/utils/v4AutoSyncUtils.js";
 
 // Execute the production functions; replace only I/O imports with controlled adapters.
 export function loadProduction(file, exports, dependencies = {}) {
@@ -26,7 +27,7 @@ export function memoryFirestore(seed = {}) {
   const ref = (col, id) => ({ path: `${col}/${id}`, id });
   const snapshot = r => ({ id: r.id, ref: r, exists: () => records.has(r.path), data: () => records.get(r.path) });
   const dependencies = {
-    db: {}, sanitizeCustomerId, normalizeCOD, classifyCOD,
+    db: {}, sanitizeCustomerId, normalizeCOD, classifyCOD, emitSalesMutated,
     toDate: d => d?.toDate ? d.toDate() : d ? new Date(d) : null,
     toFirestoreTimestamp: d => {
       const date = d?.toDate ? d.toDate() : d ? new Date(d) : null;
