@@ -323,3 +323,77 @@ test("batchImportCODSales preserves existing synced phone/address and ignores ma
   assert.equal(db.records.get("customers/ลูกค้าใหม่COD").phoneNumber, undefined);
   assert.equal(db.records.get("customers/ลูกค้าใหม่COD").address, "123 ถ.ใหม่");
 });
+
+test("repro: saved conflict (ambiguous YouTube IDs or fill_empty resolution) clears into alreadySynced instead of repeating forever", () => {
+  const v4Masters = buildV4MasterCustomers({
+    addressBook: {
+      บัวไข: {
+        name: "บัวไข",
+        recipientName: "คุณบัวไข ตอรบรัมย์",
+        phone: "080-468-4412",
+        address: "52 ม.2 ต.คูเมือง อ.คูเมือง จ.บุรีรัมย์ 31190",
+        contactChannel: "line",
+        paymentType: "cod",
+      },
+      พี่เอ: {
+        name: "พี่เอ",
+        phone: "083-333-4444",
+        address: "99 ถ.มิตรภาพ จ.ขอนแก่น 40000",
+      },
+    },
+    deliveryCustomers: {
+      UCaaaaaaaaaaaaaaaaaaaaaa: { name: "บัวไข" },
+      UCbbbbbbbbbbbbbbbbbbbbbb: { name: "บัวไข" },
+    },
+  });
+
+  const buaKhaiV4 = v4Masters.find((m) => m.name === "บัวไข");
+  const pAV4 = v4Masters.find((m) => m.name === "พี่เอ");
+  assert.equal(buaKhaiV4.ambiguousName, true);
+
+  // 1. Before first review: บัวไข (unlinked) appears in conflicts due to ambiguousName
+  const before = analyzeCustomerSync({
+    v4Masters,
+    salesPilotCustomers: [
+      { id: "บัวไข", name: "บัวไข", phoneNumber: "080-468-4412", address: "52 ม.2 ต.คูเมือง อ.คูเมือง จ.บุรีรัมย์ 31190" },
+    ],
+    salesList: [],
+  });
+  assert.equal(before.conflicts.length, 1);
+
+  // 2. After user saves บัวไข (linked v4MasterKey + all fields synced) -> moves to alreadySynced!
+  const buaKhaiSaved = buildCustomerSyncPatch(
+    { id: "บัวไข", name: "บัวไข", phoneNumber: "080-468-4412", address: "52 ม.2 ต.คูเมือง อ.คูเมือง จ.บุรีรัมย์ 31190" },
+    buaKhaiV4,
+    "prefer_v4"
+  );
+  // 3. After user saves พี่เอ with fill_empty (keeps SP's different phone) -> records v4ReviewedConflictSig and clears!
+  const pASaved = buildCustomerSyncPatch(
+    { id: "พี่เอ", name: "พี่เอ", phoneNumber: "089-777-6666", address: "" },
+    pAV4,
+    "fill_empty"
+  );
+
+  const after = analyzeCustomerSync({
+    v4Masters,
+    salesPilotCustomers: [
+      { id: "บัวไข", ...buaKhaiSaved },
+      { id: "พี่เอ", ...pASaved },
+    ],
+    salesList: [],
+  });
+  assert.equal(after.conflicts.length, 0);
+  assert.equal(after.alreadySynced.length, 2);
+
+  // 4. If v4 phone later changes on พี่เอ -> conflict automatically re-surfaces!
+  const v4Updated = v4Masters.map((m) =>
+    m.name === "พี่เอ" ? { ...m, primaryPhone: "088-999-0000", phoneDigits: ["0889990000"] } : m
+  );
+  const afterChange = analyzeCustomerSync({
+    v4Masters: v4Updated,
+    salesPilotCustomers: [{ id: "พี่เอ", ...pASaved }],
+    salesList: [],
+  });
+  assert.equal(afterChange.conflicts.length, 1);
+  assert.equal(afterChange.conflicts[0].spCustomer.name, "พี่เอ");
+});

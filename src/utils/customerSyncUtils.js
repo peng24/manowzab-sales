@@ -544,6 +544,22 @@ export function computeCustomerFieldDiffs(spCustomer, v4Master, mode = "fill_emp
 }
 
 /**
+ * Compute a deterministic fingerprint of a customer pair's conflict-relevant fields.
+ * Used to remember that the user already reviewed & approved a conflict resolution
+ * (e.g. ambiguous YouTube IDs or keeping SalesPilot's existing phone/address),
+ * while automatically re-flagging if either side's phone/address changes later.
+ */
+export function buildConflictSignature(spCustomer, v4Master) {
+  const sp = spCustomer || {};
+  const v4 = v4Master || {};
+  const spPhone = normalizePhoneDigits(sp.phoneNumber);
+  const spAddr = normalizeAddressForMatch(sp.address);
+  const v4Phone = normalizePhoneDigits(v4.primaryPhone);
+  const v4Addr = normalizeAddressForMatch(v4.address);
+  return `${v4.v4Key || ""}|${spPhone}|${spAddr}|${v4Phone}|${v4Addr}|${v4.ambiguousName ? "amb" : "ok"}`;
+}
+
+/**
  * Build Firestore patch payload for syncing a SalesPilot customer from a v4 Master.
  */
 export function buildCustomerSyncPatch(spCustomer, v4Master, mode = "fill_empty", extraAliases = []) {
@@ -586,6 +602,11 @@ export function buildCustomerSyncPatch(spCustomer, v4Master, mode = "fill_empty"
     }
   }
 
+  const reviewedConflictSig = buildConflictSignature(
+    { phoneNumber: nextPhone, address: nextAddress },
+    v4Master
+  );
+
   return {
     name: v4Master.name,
     phoneNumber: nextPhone,
@@ -601,6 +622,7 @@ export function buildCustomerSyncPatch(spCustomer, v4Master, mode = "fill_empty"
     specialShippingFee: v4Master.isSpecialArea ? v4Master.specialShippingFee : null,
     v4MasterKey: v4Master.v4Key,
     v4YoutubeId: v4Master.youtubeIds?.length === 1 ? v4Master.youtubeIds[0] : "",
+    v4ReviewedConflictSig: reviewedConflictSig,
   };
 }
 
@@ -761,7 +783,17 @@ export function analyzeCustomerSync({
       if (addrCheck.type === "exact") reasons.push("same_address");
       else if (addrCheck.type === "similar") reasons.push("similar_address");
 
-      if (exactV4.ambiguousName || phoneConflict || addrConflict) {
+      const diffs = computeCustomerFieldDiffs(sp, exactV4, "fill_empty");
+      const conflictSig = buildConflictSignature(sp, exactV4);
+      const conflictAlreadyReviewed = Boolean(
+        isSameDocName &&
+          !sp.missingProfileDoc &&
+          sp.v4MasterKey === exactV4.v4Key &&
+          (sp.v4ReviewedConflictSig === conflictSig ||
+            (exactV4.ambiguousName && !phoneConflict && !addrConflict && diffs.length === 0))
+      );
+
+      if ((exactV4.ambiguousName || phoneConflict || addrConflict) && !conflictAlreadyReviewed) {
         const conflictReasons = [...reasons];
         if (exactV4.ambiguousName) conflictReasons.push("ambiguous_v4");
         if (phoneConflict) conflictReasons.push("diff_phone");
@@ -774,7 +806,7 @@ export function analyzeCustomerSync({
           spCustomer: sp,
           v4Master: exactV4,
           reasons: conflictReasons,
-          diffsFillEmpty: computeCustomerFieldDiffs(sp, exactV4, "fill_empty"),
+          diffsFillEmpty: diffs,
           diffsPreferV4: computeCustomerFieldDiffs(sp, exactV4, "prefer_v4"),
           defaultSelected: false,
           defaultResolution: "skip",
@@ -782,7 +814,6 @@ export function analyzeCustomerSync({
         continue;
       }
 
-      const diffs = computeCustomerFieldDiffs(sp, exactV4, "fill_empty");
       if (!isSameDocName) {
         readyMerge.push({
           id: `merge:${sp.name}`,
