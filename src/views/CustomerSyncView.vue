@@ -269,9 +269,56 @@
     </div>
 
     <!-- ========================================== -->
-    <!-- STEP 2: DRY-RUN REVIEW WORKSPACE           -->
+    <!-- MODE SWITCHER (PHASE 1-2 vs PHASE 3)       -->
     <!-- ========================================== -->
-    <div v-else class="space-y-4 animate-fade-in-up">
+    <div
+      v-if="analysis && !analyzing"
+      class="flex flex-col sm:flex-row gap-2 rounded-2xl bg-white p-1.5 border border-gray-200 shadow-sm"
+    >
+      <button
+        type="button"
+        @click="workspaceMode = 'pull'"
+        class="flex-1 flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs md:text-sm font-black transition-all cursor-pointer"
+        :class="
+          workspaceMode === 'pull'
+            ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20'
+            : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+        "
+      >
+        <span>📥 ดึงจาก manowzab-v4 ➔ SalesPilot</span>
+        <span
+          class="rounded-full px-2 py-0.5 text-[11px] font-black"
+          :class="workspaceMode === 'pull' ? 'bg-white/25 text-white' : 'bg-blue-100 text-blue-800'"
+        >
+          {{ analysis.summary.readyEnrichCount + analysis.summary.readyMergeCount + analysis.summary.reviewCount }}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        @click="workspaceMode = 'phase3'"
+        class="flex-1 flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs md:text-sm font-black transition-all cursor-pointer"
+        :class="
+          workspaceMode === 'phase3'
+            ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-md shadow-orange-500/20'
+            : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+        "
+      >
+        <span>🚀 เฟส 3: ส่งยอด VIP กลับ v4 & เติมจำนวนตัว COD</span>
+        <span
+          class="rounded-full px-2 py-0.5 text-[11px] font-black"
+          :class="workspaceMode === 'phase3' ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800'"
+        >
+          {{ (phase3StatsPlan?.updates?.length || 0) + phase3ReverseEnrich.length }}
+        </span>
+      </button>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- STEP 2: DRY-RUN REVIEW WORKSPACE (PULL)    -->
+    <!-- ========================================== -->
+    <div v-else-if="false"></div>
+    <div v-if="analysis && !analyzing && workspaceMode === 'pull'" class="space-y-4 animate-fade-in-up">
       <!-- Dry-Run Safety Notice -->
       <div class="rounded-xl border border-blue-200 bg-blue-50/80 px-4 py-3 text-xs text-blue-900 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
@@ -720,6 +767,347 @@
       </div>
     </div>
 
+    <!-- ========================================== -->
+    <!-- PHASE 3 WORKSPACE: TWO-WAY VALUE           -->
+    <!-- ========================================== -->
+    <div v-if="analysis && !analyzing && workspaceMode === 'phase3'" class="space-y-4 animate-fade-in-up">
+      <!-- Phase 3 Sub-Tabs -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+        <button
+          type="button"
+          @click="phase3Tab = 'vipStats'"
+          class="rounded-2xl border p-3.5 text-left transition-all cursor-pointer"
+          :class="
+            phase3Tab === 'vipStats'
+              ? 'border-amber-500 bg-amber-50/70 ring-2 ring-amber-500/20'
+              : 'border-gray-200 bg-white hover:bg-gray-50'
+          "
+        >
+          <div class="flex items-center justify-between">
+            <span class="text-lg">👑</span>
+            <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-800">
+              พร้อมส่ง {{ phase3StatsPlan?.updates?.length || 0 }} คน
+            </span>
+          </div>
+          <p class="mt-1.5 text-sm font-black text-gray-900">ส่งยอดซื้อจริง & ป้าย VIP ➔ v4</p>
+          <p class="text-[11px] text-gray-500 mt-0.5">
+            โชว์ป้าย 💎/👑 ยอดซื้อจริงบนหน้าไลฟ์สดและสมุดที่อยู่ manowzab-v4
+          </p>
+        </button>
+
+        <button
+          type="button"
+          @click="phase3Tab = 'reverseEnrich'"
+          class="rounded-2xl border p-3.5 text-left transition-all cursor-pointer"
+          :class="
+            phase3Tab === 'reverseEnrich'
+              ? 'border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/20'
+              : 'border-gray-200 bg-white hover:bg-gray-50'
+          "
+        >
+          <div class="flex items-center justify-between">
+            <span class="text-lg">📞</span>
+            <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-black text-emerald-800">
+              เติมได้ {{ phase3ReverseEnrich.length }} คน
+            </span>
+          </div>
+          <p class="mt-1.5 text-sm font-black text-gray-900">เติมเบอร์/ที่อยู่จาก COD ➔ v4</p>
+          <p class="text-[11px] text-gray-500 mt-0.5">
+            เติมเฉพาะช่องที่ยังว่างใน manowzab-v4 ไม่เขียนทับข้อมูลเดิมเด็ดขาด
+          </p>
+        </button>
+
+        <button
+          type="button"
+          @click="phase3Tab = 'codItems'"
+          class="rounded-2xl border p-3.5 text-left transition-all cursor-pointer"
+          :class="
+            phase3Tab === 'codItems'
+              ? 'border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/20'
+              : 'border-gray-200 bg-white hover:bg-gray-50'
+          "
+        >
+          <div class="flex items-center justify-between">
+            <span class="text-lg">👕</span>
+            <span class="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-black text-indigo-800">
+              {{ codItemScanned ? `พบ ${codItemSuggestions.length} บิล` : "กดสแกนไลฟ์" }}
+            </span>
+          </div>
+          <p class="mt-1.5 text-sm font-black text-gray-900">เติมจำนวนตัวบิล COD จากไลฟ์ v4</p>
+          <p class="text-[11px] text-gray-500 mt-0.5">
+            เทียบประวัติไลฟ์ย้อนหลังกับบิล COD ที่ยังไม่ระบุจำนวนตัว
+          </p>
+        </button>
+      </div>
+
+      <!-- Phase 3.1: Push Real Spend & VIP Badges to manowzab-v4 -->
+      <div v-if="phase3Tab === 'vipStats'" class="rounded-2xl border border-gray-200 bg-white p-4 md:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-gray-100 pb-3">
+          <div>
+            <h2 class="text-base font-black text-gray-900">👑 ส่งยอดซื้อจริง & ป้าย VIP ขึ้น manowzab-v4</h2>
+            <p class="text-xs text-gray-500 mt-0.5">
+              อัปเดตเฉพาะฟิลด์ <code>salesStats</code> ใต้ <code>address_book</code> (อัปเดตล่าสุดอยู่แล้ว {{ phase3StatsPlan?.alreadyUpToDateCount || 0 }} คน)
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              @click="toggleAllPhase3Stats(true)"
+              class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 cursor-pointer"
+            >
+              เลือกทั้งหมด
+            </button>
+            <button
+              type="button"
+              @click="toggleAllPhase3Stats(false)"
+              class="rounded-xl border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-bold text-gray-600 hover:bg-gray-100 cursor-pointer"
+            >
+              ล้างการเลือก
+            </button>
+            <button
+              type="button"
+              @click="handlePushVipStats"
+              :disabled="!v4Auth.authenticated || selectedVipStatsCount === 0 || phase3Busy"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 py-2 text-xs font-black text-white shadow-sm hover:from-amber-600 hover:to-orange-700 disabled:opacity-40 cursor-pointer"
+            >
+              <span>{{ phase3Busy ? "กำลังส่งข้อมูล..." : `👑 ส่งยอด VIP ขึ้น v4 (${selectedVipStatsCount} คน)` }}</span>
+            </button>
+          </div>
+        </div>
+
+        <p v-if="!v4Auth.authenticated" class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-900">
+          ⚠️ ต้องเชื่อมต่อบัญชีแอดมิน manowzab-v4 ด้านบนก่อนจึงจะกดส่งข้อมูลขึ้น RTDB ได้
+        </p>
+
+        <div v-if="!phase3StatsPlan?.updates?.length" class="py-10 text-center text-sm text-gray-500">
+          ยอดซื้อจริงและป้าย VIP ของลูกค้าใน manowzab-v4 อัปเดตเป็นปัจจุบันหมดแล้ว!
+        </div>
+
+        <div v-else class="overflow-x-auto max-h-[460px] overflow-y-auto rounded-xl border border-gray-100">
+          <table class="min-w-full divide-y divide-gray-200 text-xs">
+            <thead class="bg-gray-50 sticky top-0">
+              <tr>
+                <th class="px-3 py-2.5 text-center w-10">เลือก</th>
+                <th class="px-3 py-2.5 text-center w-14">อันดับ</th>
+                <th class="px-3 py-2.5 text-left">ลูกค้า (ใน v4)</th>
+                <th class="px-3 py-2.5 text-center">ระดับ VIP</th>
+                <th class="px-3 py-2.5 text-right">ยอดซื้อจริงสะสม</th>
+                <th class="px-3 py-2.5 text-right">ยอดปีนี้</th>
+                <th class="px-3 py-2.5 text-center">ออเดอร์</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 bg-white">
+              <tr
+                v-for="item in phase3StatsPlan.updates"
+                :key="item.id"
+                class="hover:bg-amber-50/30"
+              >
+                <td class="px-3 py-2.5 text-center">
+                  <input
+                    type="checkbox"
+                    :checked="Boolean(phase3VipSelected[item.id])"
+                    @change="phase3VipSelected = { ...phase3VipSelected, [item.id]: $event.target.checked }"
+                    class="rounded border-gray-300 text-amber-600 focus:ring-amber-500"
+                  />
+                </td>
+                <td class="px-3 py-2.5 text-center font-black text-gray-700">#{{ item.nextStats.spendRank }}</td>
+                <td class="px-3 py-2.5 font-bold text-gray-900">{{ item.customerName }}</td>
+                <td class="px-3 py-2.5 text-center">
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[10px] font-black"
+                    :class="vipTierBadgeClass(item.nextStats.vipTier)"
+                  >
+                    {{ vipTierLabel(item.nextStats.vipTier) }}
+                  </span>
+                </td>
+                <td class="px-3 py-2.5 text-right font-black text-gray-900">
+                  ฿{{ formatCurrency(item.nextStats.totalSpent) }}
+                  <span v-if="item.prevStats" class="block text-[10px] font-normal text-gray-400">
+                    เดิม ฿{{ formatCurrency(item.prevStats.totalSpent) }}
+                  </span>
+                </td>
+                <td class="px-3 py-2.5 text-right font-semibold text-indigo-700">
+                  ฿{{ formatCurrency(item.nextStats.yearSpent) }}
+                </td>
+                <td class="px-3 py-2.5 text-center text-gray-600 font-semibold">
+                  {{ item.nextStats.orderCount }} บิล
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Phase 3.2: Reverse Enrich Empty Fields in manowzab-v4 -->
+      <div v-if="phase3Tab === 'reverseEnrich'" class="rounded-2xl border border-gray-200 bg-white p-4 md:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-gray-100 pb-3">
+          <div>
+            <h2 class="text-base font-black text-gray-900">📞 เติมเบอร์โทร / ที่อยู่ / วิธีชำระ เข้าช่องที่ว่างใน manowzab-v4</h2>
+            <p class="text-xs text-gray-500 mt-0.5">
+              ระบบตรวจซ้ำจาก RTDB สดก่อนเขียนทุกครั้ง — ไม่มีวันเขียนทับเบอร์หรือที่อยู่ที่มีอยู่แล้วใน manowzab-v4
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              @click="toggleAllReverseEnrich(true)"
+              class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+            >
+              เลือกทั้งหมด
+            </button>
+            <button
+              type="button"
+              @click="toggleAllReverseEnrich(false)"
+              class="rounded-xl border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-bold text-gray-600 hover:bg-gray-100 cursor-pointer"
+            >
+              ล้างการเลือก
+            </button>
+            <button
+              type="button"
+              @click="handlePushReverseEnrich"
+              :disabled="!v4Auth.authenticated || selectedReverseCount === 0 || phase3Busy"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white shadow-sm hover:bg-emerald-700 disabled:opacity-40 cursor-pointer"
+            >
+              <span>{{ phase3Busy ? "กำลังส่งข้อมูล..." : `📞 เติมช่องว่างใน v4 (${selectedReverseCount} คน)` }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="phase3ReverseEnrich.length === 0" class="py-10 text-center text-sm text-gray-500">
+          ไม่พบช่องว่างใน manowzab-v4 ที่ SalesPilot มีข้อมูลเติมให้เพิ่มได้
+        </div>
+
+        <div v-else class="space-y-2.5 max-h-[460px] overflow-y-auto">
+          <label
+            v-for="item in phase3ReverseEnrich"
+            :key="item.id"
+            class="flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer transition-all"
+            :class="phase3ReverseSelected[item.id] ? 'border-emerald-400 bg-emerald-50/30' : 'border-gray-200 bg-white'"
+          >
+            <input
+              type="checkbox"
+              :checked="Boolean(phase3ReverseSelected[item.id])"
+              @change="phase3ReverseSelected = { ...phase3ReverseSelected, [item.id]: $event.target.checked }"
+              class="mt-0.5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+            />
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-black text-gray-900">{{ item.customerName }}</span>
+                <span v-if="item.totalSpent > 0" class="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">
+                  {{ item.orderCount }} บิล · ฿{{ formatCurrency(item.totalSpent) }}
+                </span>
+              </div>
+              <div class="flex flex-wrap gap-1.5 text-[11px]">
+                <span
+                  v-for="d in item.diffs"
+                  :key="d.field"
+                  class="rounded-md bg-white border border-emerald-200 px-2 py-0.5 text-gray-700"
+                >
+                  <b>{{ d.label }}:</b>
+                  <span class="text-gray-400 mx-1">ว่าง</span>→
+                  <span class="font-bold text-emerald-700 ml-1">{{ truncate(d.after, 50) }}</span>
+                </span>
+              </div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Phase 3.3: Match Live History Item Counts to Unset COD Bills -->
+      <div v-if="phase3Tab === 'codItems'" class="rounded-2xl border border-gray-200 bg-white p-4 md:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-gray-100 pb-3">
+          <div>
+            <h2 class="text-base font-black text-gray-900">👕 เติมจำนวนตัวให้บิล COD จากประวัติไลฟ์ manowzab-v4</h2>
+            <p class="text-xs text-gray-500 mt-0.5">
+              จับคู่บิล COD ใน SalesPilot ที่ยังไม่ได้ระบุจำนวนตัว (isItemCountSet = false) กับประวัติการจองในไลฟ์ย้อนหลัง 60 วัน
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              @click="scanLiveHistoryForCod"
+              :disabled="!v4Auth.authenticated || codItemScanning || phase3Busy"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 border border-indigo-200 px-3.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-40 cursor-pointer"
+            >
+              <Sparkles class="h-3.5 w-3.5" :class="{ 'animate-spin': codItemScanning }" />
+              <span>{{ codItemScanning ? "กำลังสแกนไลฟ์ย้อนหลัง..." : "🔍 สแกนไลฟ์ย้อนหลัง 60 วัน" }}</span>
+            </button>
+            <button
+              v-if="codItemSuggestions.length > 0"
+              type="button"
+              @click="handleApplyCodItemCounts"
+              :disabled="selectedCodItemCount === 0 || phase3Busy"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-black text-white shadow-sm hover:bg-indigo-700 disabled:opacity-40 cursor-pointer"
+            >
+              <span>{{ phase3Busy ? "กำลังอัปเดต..." : `✅ อัปเดตจำนวนตัว (${selectedCodItemCount} บิล)` }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="!codItemScanned && !codItemScanning" class="py-10 text-center text-xs md:text-sm text-gray-500">
+          กดปุ่ม <b>"🔍 สแกนไลฟ์ย้อนหลัง 60 วัน"</b> ด้านบนเพื่อเทียบจำนวนตัวจากประวัติไลฟ์ manowzab-v4 กับบิล COD ที่ค้างอยู่
+        </div>
+
+        <div v-else-if="codItemScanning" class="py-10 text-center space-y-2">
+          <div class="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent"></div>
+          <p class="text-xs font-semibold text-gray-500">กำลังอ่านประวัติไลฟ์และสต็อกจาก manowzab-v4...</p>
+        </div>
+
+        <div v-else-if="codItemSuggestions.length === 0" class="py-10 text-center text-sm text-gray-500">
+          ไม่พบบิล COD ที่ยังไม่ระบุจำนวนตัวซึ่งตรงกับประวัติไลฟ์ในช่วง 60 วันที่ผ่านมา
+        </div>
+
+        <div v-else class="space-y-2.5 max-h-[460px] overflow-y-auto">
+          <div
+            v-for="item in codItemSuggestions"
+            :key="item.id"
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3.5"
+            :class="codItemSelected[item.id] ? 'border-indigo-400 bg-indigo-50/30' : 'border-gray-200 bg-white'"
+          >
+            <label class="flex items-start gap-3 cursor-pointer flex-1 min-w-0">
+              <input
+                type="checkbox"
+                :checked="Boolean(codItemSelected[item.id])"
+                @change="codItemSelected = { ...codItemSelected, [item.id]: $event.target.checked }"
+                class="mt-1 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-black text-gray-900">{{ item.customerName }}</span>
+                  <span class="font-mono text-[11px] text-gray-500">{{ item.orderNo }}</span>
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                    :class="item.confidence === 'high' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
+                  >
+                    {{ item.confidence === "high" ? "🟢 ราคาตรงใกล้เคียง" : "🟡 ช่วงวันตรงกัน" }}
+                  </span>
+                </div>
+                <p class="text-xs text-gray-600">
+                  บิล COD วันที่ <b>{{ formatThaiShortDate(item.saleDate) }}</b> ยอด <b>฿{{ formatCurrency(item.saleAmount) }}</b>
+                  <span class="mx-1.5 text-gray-400">⇄</span>
+                  ไลฟ์ <b>{{ formatThaiShortDate(item.liveDate) }}</b>
+                  (จอง <b>{{ item.suggestedItemCount }} ตัว</b><span v-if="item.liveTotalPrice > 0"> · ราคาของ ฿{{ formatCurrency(item.liveTotalPrice) }}</span>)
+                </p>
+              </div>
+            </label>
+
+            <div class="flex items-center gap-2 shrink-0 pl-7 sm:pl-0">
+              <span class="text-xs text-gray-500">จำนวนตัว:</span>
+              <input
+                type="number"
+                min="1"
+                max="200"
+                :value="codItemOverride[item.id] ?? item.suggestedItemCount"
+                @input="codItemOverride = { ...codItemOverride, [item.id]: Math.max(1, Math.floor(Number($event.target.value) || 1)) }"
+                class="w-16 rounded-lg border border-indigo-300 bg-white px-2 py-1 text-center text-sm font-black text-indigo-800"
+              />
+              <span class="text-xs text-gray-500">ตัว</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Recent Sync Audit Logs -->
     <div
       v-if="recentLogs.length > 0 && !analyzing"
@@ -752,7 +1140,7 @@
     <!-- STICKY BOTTOM CONFIRMATION BAR             -->
     <!-- ========================================== -->
     <div
-      v-if="analysis && !analyzing"
+      v-if="analysis && !analyzing && workspaceMode === 'pull'"
       class="fixed bottom-16 md:bottom-0 left-0 md:left-64 right-0 z-30 border-t border-gray-200 bg-white/95 backdrop-blur-md px-4 py-3 shadow-[0_-6px_20px_rgba(0,0,0,0.08)]"
     >
       <div class="container mx-auto max-w-7xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -1006,6 +1394,9 @@ import {
   loginV4Admin,
   logoutV4Admin,
   fetchV4MasterSnapshot,
+  pushSalesStatsToV4,
+  pushReverseEnrichToV4,
+  fetchV4RecentLiveSessions,
 } from "../firebase/manowzabV4.js";
 import { getAllSales } from "../services/salesService.js";
 import {
@@ -1016,7 +1407,7 @@ import {
 import { useSalesStore } from "../stores/salesStore.js";
 import { useCustomerStore } from "../stores/customerStore.js";
 import { formatCurrency } from "../utils/formatUtils.js";
-import { formatThaiDateTime } from "../utils/dateUtils.js";
+import { formatThaiDateTime, formatThaiShortDate } from "../utils/dateUtils.js";
 import {
   REASON_LABELS,
   buildV4MasterCustomers,
@@ -1024,6 +1415,11 @@ import {
   computeCustomerFieldDiffs,
   dedupeSyncOperations,
 } from "../utils/customerSyncUtils.js";
+import {
+  buildV4SalesStatsPlan,
+  buildReverseEnrichPlan,
+  buildCodItemCountSuggestions,
+} from "../utils/phase3SyncUtils.js";
 
 const salesStore = useSalesStore();
 const customerStore = useCustomerStore();
@@ -1050,6 +1446,20 @@ const decisions = ref({});
 const recentLogs = ref([]);
 
 const activeTab = ref("readyEnrich");
+const workspaceMode = ref("pull"); // 'pull' | 'phase3'
+const phase3Tab = ref("vipStats"); // 'vipStats' | 'reverseEnrich' | 'codItems'
+const phase3Busy = ref(false);
+const phase3StatsPlan = ref(null);
+const phase3VipSelected = ref({});
+const phase3ReverseEnrich = ref([]);
+const phase3ReverseSelected = ref({});
+const cachedSpCustomers = ref([]);
+const cachedSpSales = ref([]);
+const codItemScanned = ref(false);
+const codItemScanning = ref(false);
+const codItemSuggestions = ref([]);
+const codItemSelected = ref({});
+const codItemOverride = ref({});
 const tabSearch = ref("");
 const currentPage = ref(1);
 const itemsPerPage = 25;
@@ -1161,9 +1571,38 @@ const runAnalysisWithSnapshot = async (snapshot, label) => {
     });
 
     v4Masters.value = masters;
+    cachedSpCustomers.value = spCustomers;
+    cachedSpSales.value = spSales;
     analysis.value = result;
     initDecisionsFromAnalysis(result);
     currentPage.value = 1;
+
+    // Build Phase 3 plans from the same snapshot (zero extra DB reads)
+    const rawAddressBook = snapshot.addressBook || snapshot.address_book || {};
+    const statsPlan = buildV4SalesStatsPlan({
+      salesList: spSales,
+      addressBook: rawAddressBook,
+      currentYear: new Date().getFullYear(),
+    });
+    phase3StatsPlan.value = statsPlan;
+    const vipSel = {};
+    for (const u of statsPlan.updates) vipSel[u.id] = u.defaultSelected;
+    phase3VipSelected.value = vipSel;
+
+    const revPlan = buildReverseEnrichPlan({
+      salesPilotCustomers: spCustomers,
+      salesList: spSales,
+      addressBook: rawAddressBook,
+    });
+    phase3ReverseEnrich.value = revPlan;
+    const revSel = {};
+    for (const u of revPlan) revSel[u.id] = u.defaultSelected;
+    phase3ReverseSelected.value = revSel;
+
+    codItemScanned.value = false;
+    codItemSuggestions.value = [];
+    codItemSelected.value = {};
+    codItemOverride.value = {};
   } catch (error) {
     console.error("Analysis failed:", error);
     analysisError.value = error.message || "เกิดข้อผิดพลาดระหว่างวิเคราะห์ข้อมูล";
@@ -1519,6 +1958,186 @@ const executeApprovedSync = async () => {
     });
   } finally {
     executing.value = false;
+  }
+};
+
+// --- Phase 3 Computed & Handlers ---
+const selectedVipStatsItems = computed(() =>
+  (phase3StatsPlan.value?.updates || []).filter((u) => phase3VipSelected.value[u.id])
+);
+const selectedVipStatsCount = computed(() => selectedVipStatsItems.value.length);
+
+const selectedReverseItems = computed(() =>
+  phase3ReverseEnrich.value.filter((u) => phase3ReverseSelected.value[u.id])
+);
+const selectedReverseCount = computed(() => selectedReverseItems.value.length);
+
+const selectedCodItemUpdates = computed(() =>
+  codItemSuggestions.value
+    .filter((u) => codItemSelected.value[u.id])
+    .map((u) => ({
+      id: u.saleId,
+      itemCount: codItemOverride.value[u.id] ?? u.suggestedItemCount,
+    }))
+);
+const selectedCodItemCount = computed(() => selectedCodItemUpdates.value.length);
+
+const vipTierLabel = (tier) => {
+  if (tier === "diamond") return "💎 Diamond VIP";
+  if (tier === "gold") return "👑 Gold VIP";
+  if (tier === "silver") return "⭐ ลูกค้าประจำ";
+  return "ลูกค้าทั่วไป";
+};
+
+const vipTierBadgeClass = (tier) => {
+  if (tier === "diamond") return "bg-sky-100 text-sky-800 border border-sky-200";
+  if (tier === "gold") return "bg-amber-100 text-amber-800 border border-amber-300";
+  if (tier === "silver") return "bg-purple-100 text-purple-800 border border-purple-200";
+  return "bg-gray-100 text-gray-600";
+};
+
+const toggleAllPhase3Stats = (checked) => {
+  const next = {};
+  for (const u of phase3StatsPlan.value?.updates || []) next[u.id] = checked;
+  phase3VipSelected.value = next;
+};
+
+const toggleAllReverseEnrich = (checked) => {
+  const next = {};
+  for (const u of phase3ReverseEnrich.value) next[u.id] = checked;
+  phase3ReverseSelected.value = next;
+};
+
+const handlePushVipStats = async () => {
+  const items = selectedVipStatsItems.value;
+  if (!items.length || phase3Busy.value) return;
+
+  const confirm = await Swal.fire({
+    icon: "question",
+    title: "ยืนยันส่งยอดซื้อจริงขึ้น manowzab-v4?",
+    html: `จะอัปเดตยอดซื้อจริงและป้าย VIP ให้ลูกค้า <b>${items.length} คน</b> ในสมุดที่อยู่ <b>manowzab-v4</b><br><span style="font-size:12px;color:#6b7280">(เขียนเฉพาะฟิลด์ salesStats ไม่กระทบชื่อ เบอร์ หรือที่อยู่เดิม)</span>`,
+    showCancelButton: true,
+    confirmButtonText: "ยืนยันส่งข้อมูล",
+    cancelButtonText: "ยกเลิก",
+  });
+  if (!confirm.isConfirmed) return;
+
+  phase3Busy.value = true;
+  try {
+    const res = await pushSalesStatsToV4(items);
+    const pushedIds = new Set(items.map((i) => i.id));
+    if (phase3StatsPlan.value) {
+      phase3StatsPlan.value = {
+        ...phase3StatsPlan.value,
+        updates: phase3StatsPlan.value.updates.filter((u) => !pushedIds.has(u.id)),
+        alreadyUpToDateCount: (phase3StatsPlan.value.alreadyUpToDateCount || 0) + res.updatedCount,
+      };
+    }
+    Swal.fire({
+      icon: "success",
+      title: "ส่งยอดซื้อจริงขึ้น manowzab-v4 แล้ว!",
+      text: `อัปเดตป้าย VIP สำเร็จ ${res.updatedCount} คน`,
+      timer: 2200,
+      showConfirmButton: false,
+    });
+  } catch (error) {
+    Swal.fire({ icon: "error", title: "ส่งข้อมูลไม่สำเร็จ", text: error.message });
+  } finally {
+    phase3Busy.value = false;
+  }
+};
+
+const handlePushReverseEnrich = async () => {
+  const items = selectedReverseItems.value;
+  if (!items.length || phase3Busy.value) return;
+
+  const confirm = await Swal.fire({
+    icon: "question",
+    title: "ยืนยันเติมข้อมูลเข้าช่องว่างใน manowzab-v4?",
+    html: `จะเติมเบอร์โทร / ที่อยู่ / วิธีชำระที่ว่างอยู่ให้ลูกค้า <b>${items.length} คน</b> ใน <b>manowzab-v4</b><br><span style="font-size:12px;color:#6b7280">(ตรวจซ้ำก่อนเขียน ไม่ทับข้อมูลที่มีอยู่แล้วเด็ดขาด)</span>`,
+    showCancelButton: true,
+    confirmButtonText: "ยืนยันเติมข้อมูล",
+    cancelButtonText: "ยกเลิก",
+  });
+  if (!confirm.isConfirmed) return;
+
+  phase3Busy.value = true;
+  try {
+    const res = await pushReverseEnrichToV4(items);
+    const pushedIds = new Set(items.map((i) => i.id));
+    phase3ReverseEnrich.value = phase3ReverseEnrich.value.filter((u) => !pushedIds.has(u.id));
+    Swal.fire({
+      icon: "success",
+      title: "เติมข้อมูลกลับ manowzab-v4 สำเร็จ!",
+      text: `อัปเดตช่องที่ว่าง ${res.updatedCount} คน (ข้าม ${res.skippedCount} คนที่มีข้อมูลอยู่แล้ว)`,
+      timer: 2400,
+      showConfirmButton: false,
+    });
+  } catch (error) {
+    Swal.fire({ icon: "error", title: "เติมข้อมูลไม่สำเร็จ", text: error.message });
+  } finally {
+    phase3Busy.value = false;
+  }
+};
+
+const scanLiveHistoryForCod = async () => {
+  if (codItemScanning.value) return;
+  codItemScanning.value = true;
+  try {
+    const sessions = await fetchV4RecentLiveSessions(60, 40);
+    const suggestions = buildCodItemCountSuggestions({
+      salesList: cachedSpSales.value,
+      salesPilotCustomers: cachedSpCustomers.value,
+      liveSessions: sessions,
+      maxLookbackDays: 10,
+    });
+    codItemSuggestions.value = suggestions;
+    const sel = {};
+    const ovr = {};
+    for (const s of suggestions) {
+      sel[s.id] = s.defaultSelected;
+      ovr[s.id] = s.suggestedItemCount;
+    }
+    codItemSelected.value = sel;
+    codItemOverride.value = ovr;
+    codItemScanned.value = true;
+  } catch (error) {
+    Swal.fire({ icon: "error", title: "สแกนประวัติไลฟ์ไม่สำเร็จ", text: error.message });
+  } finally {
+    codItemScanning.value = false;
+  }
+};
+
+const handleApplyCodItemCounts = async () => {
+  const updates = selectedCodItemUpdates.value;
+  if (!updates.length || phase3Busy.value) return;
+
+  const confirm = await Swal.fire({
+    icon: "question",
+    title: "ยืนยันอัปเดตจำนวนตัวบิล COD?",
+    html: `จะอัปเดตจำนวนตัว (<code>itemCount</code>) ให้บิล COD จำนวน <b>${updates.length} บิล</b> ใน SalesPilot`,
+    showCancelButton: true,
+    confirmButtonText: "ยืนยันอัปเดต",
+    cancelButtonText: "ยกเลิก",
+  });
+  if (!confirm.isConfirmed) return;
+
+  phase3Busy.value = true;
+  try {
+    const count = await salesStore.batchUpdateItemCounts(updates);
+    const updatedIds = new Set(updates.map((u) => u.id));
+    codItemSuggestions.value = codItemSuggestions.value.filter((s) => !updatedIds.has(s.saleId));
+    Swal.fire({
+      icon: "success",
+      title: "อัปเดตจำนวนตัว COD สำเร็จ!",
+      text: `อัปเดตแล้ว ${count} บิล`,
+      timer: 2000,
+      showConfirmButton: false,
+    });
+  } catch (error) {
+    Swal.fire({ icon: "error", title: "อัปเดตไม่สำเร็จ", text: error.message });
+  } finally {
+    phase3Busy.value = false;
   }
 };
 
